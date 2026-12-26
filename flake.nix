@@ -239,6 +239,7 @@
             { nixpkgs.hostPlatform = system; }
             ./nix/hosts/${hostname}/configuration.nix
             ./nix/modules/system/nh.nix
+            ./nix/modules/system/port-conflicts.nix
             ./nix/modules/system/probes
             ./nix/modules/system/tailscale-deferred-restart.nix
             agenix.nixosModules.default
@@ -271,6 +272,7 @@
             { nixpkgs.hostPlatform = system; }
             ./nix/hosts/${hostname}/configuration.nix
             ./nix/modules/system/nh.nix
+            ./nix/modules/system/port-conflicts.nix
             ./nix/modules/system/probes
             ./nix/modules/system/tailscale-deferred-restart.nix
             agenix.nixosModules.default

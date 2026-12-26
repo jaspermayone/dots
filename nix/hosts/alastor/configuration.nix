@@ -467,6 +467,39 @@ in
 
   # ── Services ────────────────────────────────────────────────────────────────
 
+  # Ports of services outside atelier.services, for the check in
+  # nix/modules/system/port-conflicts.nix. Add a line for each new one.
+  atelier.ports = {
+    traefik-http = 80;
+    traefik-https = 443;
+    bluesky-pds = config.services.bluesky-pds-hosting.port;
+    bluesky-pds-stubs = 8092;
+    crane-static = 8091;
+    crane-ubo = 9001;
+    crane-ext-proxy = 9002;
+    crane-ext-proxy-2 = 9003;
+    crane-accounts = 9004;
+    crane-memory = 9005;
+    docuseal = config.services.docuseal.port;
+    docuseal-redis = 6380;
+    frps-dashboard = 7400;
+    img-static = 8095;
+    knot = 5555;
+    knot-internal = 5444;
+    postgresql = config.services.postgresql.settings.port;
+    soju = 6697;
+    spindle = 6555;
+    supergateway = 8094;
+    weave = 3003;
+    weave-staging = 3004;
+    wit-calendar-backend-db = 5435;
+    wit-mc = 25565;
+  }
+  // lib.mapAttrs' (
+    n: app: lib.nameValuePair "basecamp-${n}" app.port
+  ) config.services.basecampApps.apps
+  // lib.mapAttrs' (n: i: lib.nameValuePair "strings-${n}" i.port) config.services.strings.instances;
+
   # FRP tunnel server
   atelier.services.frps = {
     enable = true;
