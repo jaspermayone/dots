@@ -137,6 +137,35 @@ open questions). Subagents skip this line.
   deploy keys and does not use 1Password. Never read, copy or print those key files, and use
   them only through that command.
 
+### Commands that hooks and aliases stop
+
+Hooks read the text of a Bash command before any part of it runs. They refuse what they cannot
+read whole. Write these commands in the form that passes the first time:
+
+- **`gh` goes alone in its Bash call**: one plain `gh` command per call, several calls in parallel.
+  Never put `git`, `echo` or a loop in the same call. A gate refuses each call that holds `gh` and the
+  letters "merge" anywhere (`mergeable`, `mergedAt`, `--state merged`, `git merge-base`,
+  `git log --merges`), if the call has a `;`, `&&`, `|`, `>`, `2>&1`, loop, variable, `$( )` or line
+  break, also inside quotes.
+  - Dates: `--search merged:2026-12-20..2026-12-31`. Never `merged:>=2026-12-20`: the `>` is refused.
+  - Several PRs: one `gh pr view <number> --json number,mergeable,mergeStateStatus` call for each, in
+    parallel. Read the JSON yourself, without `--jq`.
+  - A script, heredoc or other file whose text has both words: make it with the Write tool.
+- **A PR**: use separate Bash calls, in this order: write the review record, push the branch, run
+  `gh pr create`. A call that does two of them is refused as a whole, and the record is not written.
+- **`--body-file` and `git commit -F`**: give the literal absolute path of a file that exists
+  before the call. A variable (`"$B"`) or a heredoc in the same call is refused.
+- **Stop a process**: never `pkill` or `killall`, and no `pgrep` in a call that has `kill`, also not
+  in the text of a script or heredoc. Take the PID from `$!` when you start the process, or from its
+  port with `lsof -nP -t -iTCP:<port> -sTCP:LISTEN`.
+- **`cp` and `mv` onto a file that exists**: both are aliases with `-i`. They ask, get no answer,
+  keep the old file and give no clear error. When you may replace the target (your own scratch
+  file, or a file that the task says to restore), write `/bin/cp -f` or `/bin/mv -f`.
+- **In a worktree session**: git runs only in that worktree. `git -C <other checkout>` and
+  `cd <other checkout> && git ...` are refused. All worktrees share branches, so read another one's
+  commits by branch name (`git log <branch>`, `git diff main...<branch>`). For its uncommitted
+  changes, compare the files with `diff -rq`, not with git.
+
 ### Verification
 
 Report a check, deploy or migration as passed only when you ran it and saw it pass. In the final
