@@ -442,4 +442,17 @@ in
   # dippet has no PQ recipient file yet. Move it to pqUsers ++ [ dippet-pq ]
   # once secrets/recipients/dippet.pq exists.
   "mirror-env.age".publicKeys = allUsers ++ [ dippet ];
+
+  # Written to their paths on remus by nix/hosts/remus/default.nix. No server
+  # reads them.
+  "ansible-vault-pass.age".publicKeys = pqUsers;
+  "ansible-vault-pass-patchwork.age".publicKeys = pqUsers;
+  "now-unifi-key.age".publicKeys = pqUsers;
+  "mailtrail-patchwork-hidden-address.age".publicKeys = pqUsers;
+  "mailtrail-patchwork-ingest-token.age".publicKeys = pqUsers;
+  "mailtrail-singlefeather-hidden-address.age".publicKeys = pqUsers;
+  "mailtrail-singlefeather-ingest-token.age".publicKeys = pqUsers;
+  "patchwork-pve-token.age".publicKeys = pqUsers;
+  "wespta-reader-keystore.age".publicKeys = pqUsers;
+  "wespta-reader-keystore-properties.age".publicKeys = pqUsers;
 }

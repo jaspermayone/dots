@@ -5,6 +5,7 @@
   lib,
   pkgs,
   isDarwin,
+  hostname,
   ...
 }:
 
@@ -13,6 +14,53 @@ let
   # clone it, so an out-of-store symlink there would dangle, and the activation
   # script below finds no files there and skips.
   infraDir = "/Users/jsp/dev/dots";
+
+  # Jobs and app state that only the dev laptop has.
+  isRemus = hostname == "remus";
+
+  # PATH for the background jobs below: they call git, node and the agent CLIs.
+  jobPath = lib.concatStringsSep ":" [
+    "${config.home.homeDirectory}/.local/share/mise/shims"
+    "${config.home.profileDirectory}/bin"
+    "/run/current-system/sw/bin"
+    "/nix/var/nix/profiles/default/bin"
+    "${config.home.homeDirectory}/.local/bin"
+    "/opt/homebrew/bin"
+    "/usr/local/bin"
+    "/usr/bin"
+    "/bin"
+    "/usr/sbin"
+    "/sbin"
+  ];
+
+  # MCP servers of Claude Code on remus. rea has its own module (rea.nix).
+  claudeMcpServers = builtins.toJSON {
+    clop = {
+      command = "/Applications/Clop.app/Contents/Helpers/ClopCLI";
+      args = [
+        "mcp"
+        "serve"
+      ];
+    };
+    proxyman = {
+      type = "stdio";
+      command = "/Applications/Proxyman.app/Contents/MacOS/mcp-server";
+      args = [ ];
+    };
+    qmd = {
+      type = "stdio";
+      command = "qmd";
+      args = [ "mcp" ];
+    };
+    traverse = {
+      type = "stdio";
+      command = "bunx";
+      args = [
+        "@taciturnaxolotl/traverse@latest"
+        "--global"
+      ];
+    };
+  };
 in
 {
   # btop configuration
@@ -69,6 +117,9 @@ in
       # Stop hook: run a repo's scripts/check.sh before Claude finishes, and
       # send the failures back (exit 2). At most 3 tries per session.
       ".claude/hooks/stop-check.sh".source = ../../../configs/claude/hooks/stop-check.sh;
+
+      # The status line that settings.json runs.
+      ".claude/statusline-command.sh".source = ../../../configs/claude/statusline-command.sh;
 
       # First prompt of a session: add the phials that phial-client ranks for it.
       ".claude/hooks/phial-brief.sh".source = ../../../configs/claude/hooks/phial-brief.sh;
@@ -227,6 +278,92 @@ in
       StandardErrorPath = "/Users/jsp/Library/Logs/qmd-update.log";
     };
   };
+
+  # Upload new Claude Code sessions and memory notes to phial every 5 minutes.
+  # Same label and arguments as `phial-client service install` writes, so that
+  # command and `service status` see this job. Sign in once by hand:
+  # `phial-client login --url https://phial.hogwarts.dev`.
+  launchd.agents.phial-client = lib.mkIf isRemus {
+    enable = true;
+    config = {
+      Label = "com.jaspermayone.phial-client";
+      ProgramArguments = [
+        "${config.home.profileDirectory}/bin/phial-client"
+        "sync"
+        "--quiet"
+      ];
+      EnvironmentVariables.PATH = jobPath;
+      RunAtLoad = true;
+      StartInterval = 300;
+      StandardOutPath = "/Users/jsp/Library/Logs/phial-client/sync.log";
+      StandardErrorPath = "/Users/jsp/Library/Logs/phial-client/sync.log";
+    };
+  };
+
+  # Entire's brain plugin keeps the brain of each recorded workspace fresh.
+  # --distill runs an agent at most once a day per workspace, so it uses tokens.
+  # The label is the one that the plugin's own `setup` installs. The plugin
+  # itself is not in Nix: on a new Mac this job does nothing until it is there.
+  launchd.agents.entire-brain-watch = lib.mkIf isRemus {
+    enable = true;
+    config = {
+      Label = "io.entire.brain-watch.a2d3fd66";
+      ProgramArguments = [
+        "/bin/sh"
+        "-c"
+        ''
+          brain="$HOME/.local/share/entire/plugins/bin/entire-brain"
+          [ -x "$brain" ] || exit 0
+          exec "$brain" workspace watch --distill
+        ''
+      ];
+      EnvironmentVariables = {
+        ENTIRE_PLUGIN_DATA_DIR = "/Users/jsp/.local/share/entire/plugins/data/brain";
+        PATH = "/Users/jsp/.local/share/entire/plugins/bin:${jobPath}";
+      };
+      RunAtLoad = true;
+      # Restart after a crash, but not when the plugin is missing (exit 0).
+      KeepAlive.SuccessfulExit = false;
+      ThrottleInterval = 60;
+      ProcessType = "Background";
+      LowPriorityIO = true;
+      StandardOutPath = "/Users/jsp/.local/state/entire/logs/watch.log";
+      StandardErrorPath = "/Users/jsp/.local/state/entire/logs/watch.log";
+    };
+  };
+
+  # Claude Code writes ~/.claude.json itself, so it cannot be a store link. Set
+  # only these servers and keep every other key. A running session can write its
+  # own copy back over this one: run mcp-check after a switch.
+  home.activation.claudeMcpServers = lib.mkIf isRemus (
+    lib.hm.dag.entryAfter [ "writeBoundary" "reaMcpServer" ] ''
+      file="$HOME/.claude.json"
+      if [ -f "$file" ]; then
+        tmp="$(mktemp "$file.XXXXXX")"
+        if ${pkgs.jq}/bin/jq --argjson servers ${lib.escapeShellArg claudeMcpServers} \
+          '.mcpServers += $servers' "$file" > "$tmp"; then
+          if ! cmp -s "$tmp" "$file"; then
+            run mv "$tmp" "$file"
+          fi
+        else
+          echo "claude mcp: could not update $file, left it as it was"
+        fi
+        rm -f "$tmp"
+      else
+        echo "claude mcp: no $file yet, start Claude Code once, then run nrs"
+      fi
+    ''
+  );
+
+  # qmd's collections. qmd writes this file (`qmd collection add`), so it is
+  # copied once on a new Mac and then left alone.
+  home.activation.seedQmdIndex = lib.mkIf isRemus (
+    lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+      if [ ! -e "$HOME/.config/qmd/index.yml" ]; then
+        run install -Dm644 ${../../../configs/qmd/index.yml} "$HOME/.config/qmd/index.yml"
+      fi
+    ''
+  );
 
   # Keep the skills in ~/dev/skills synced to Microsoft 365 Copilot, macOS only.
   # `sk sync` copies the listed skills into the OneDrive Cowork folder and into

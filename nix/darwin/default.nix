@@ -8,6 +8,12 @@
   ...
 }:
 
+let
+  # A Homebrew database that starts at login on remus, the dev laptop. dippet
+  # only gets the formula.
+  atLoginOnRemus =
+    name: { inherit name; } // lib.optionalAttrs (hostname == "remus") { start_service = true; };
+in
 {
   imports = [ ./linux-builder.nix ];
 
@@ -184,9 +190,9 @@
       "openjdk@21"
 
       # Databases (specific versions)
-      "mysql@8.0"
-      "postgresql@17"
-      "redis"
+      (atLoginOnRemus "mysql@8.0")
+      (atLoginOnRemus "postgresql@17")
+      (atLoginOnRemus "redis")
       "percona-toolkit"
       "pgvector"
 

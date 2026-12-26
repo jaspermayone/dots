@@ -158,6 +158,81 @@
     mode = "400";
   };
 
+  # Files that were only on this Mac until 2026-12-26: the Ansible vault
+  # passwords, API tokens and the Android signing key of the wespta reader app
+  # (lose that key and the installed app cannot be updated). Each switch writes
+  # these files again, so after a change to one, run agenix -e on its secret too.
+  age.secrets.ansible-vault-pass = {
+    file = ../../../secrets/ansible-vault-pass.age;
+    path = "/Users/jsp/.vault-pass";
+    symlink = false;
+    owner = "jsp";
+    mode = "600";
+  };
+  age.secrets.ansible-vault-pass-patchwork = {
+    file = ../../../secrets/ansible-vault-pass-patchwork.age;
+    path = "/Users/jsp/.vault-pass-patchwork";
+    symlink = false;
+    owner = "jsp";
+    mode = "600";
+  };
+  age.secrets.now-unifi-key = {
+    file = ../../../secrets/now-unifi-key.age;
+    path = "/Users/jsp/.config/now-unifi.key";
+    symlink = false;
+    owner = "jsp";
+    mode = "600";
+  };
+  age.secrets.mailtrail-patchwork-hidden-address = {
+    file = ../../../secrets/mailtrail-patchwork-hidden-address.age;
+    path = "/Users/jsp/.config/mailtrail/patchwork-hidden-address";
+    symlink = false;
+    owner = "jsp";
+    mode = "600";
+  };
+  age.secrets.mailtrail-patchwork-ingest-token = {
+    file = ../../../secrets/mailtrail-patchwork-ingest-token.age;
+    path = "/Users/jsp/.config/mailtrail/patchwork-ingest-token";
+    symlink = false;
+    owner = "jsp";
+    mode = "600";
+  };
+  age.secrets.mailtrail-singlefeather-hidden-address = {
+    file = ../../../secrets/mailtrail-singlefeather-hidden-address.age;
+    path = "/Users/jsp/.config/mailtrail/singlefeather-hidden-address";
+    symlink = false;
+    owner = "jsp";
+    mode = "600";
+  };
+  age.secrets.mailtrail-singlefeather-ingest-token = {
+    file = ../../../secrets/mailtrail-singlefeather-ingest-token.age;
+    path = "/Users/jsp/.config/mailtrail/singlefeather-ingest-token";
+    symlink = false;
+    owner = "jsp";
+    mode = "600";
+  };
+  age.secrets.patchwork-pve-token = {
+    file = ../../../secrets/patchwork-pve-token.age;
+    path = "/Users/jsp/.config/patchwork/pve-token";
+    symlink = false;
+    owner = "jsp";
+    mode = "600";
+  };
+  age.secrets.wespta-reader-keystore = {
+    file = ../../../secrets/wespta-reader-keystore.age;
+    path = "/Users/jsp/.config/wespta-reader/release.jks";
+    symlink = false;
+    owner = "jsp";
+    mode = "600";
+  };
+  age.secrets.wespta-reader-keystore-properties = {
+    file = ../../../secrets/wespta-reader-keystore-properties.age;
+    path = "/Users/jsp/.config/wespta-reader/keystore.properties";
+    symlink = false;
+    owner = "jsp";
+    mode = "600";
+  };
+
   # Weekly Search Console archive of every property the login can see, so
   # each client keeps its history past the 16 months Google keeps. Monday
   # 07:00: `archive-all` pulls the new days, writes alerts.json per property
@@ -283,6 +358,7 @@
   environment.systemPackages = with pkgs; [
     coreutils
     libyaml
+    awscli2
     yubikey-manager
     logisim-evolution
     micromdm # includes mdmctl CLI
@@ -384,6 +460,91 @@
     # ~/Applications (2026-12-03).
     "libreoffice"
   ];
+
+  # VS Code extensions. With cleanup = "uninstall" above, a switch also removes
+  # each extension that is not in this list: add a new one here to keep it.
+  homebrew.vscode = [
+    "aaron-bond.better-comments"
+    "anthropic.claude-code"
+    "arrterian.nix-env-selector"
+    "bbenoist.nix"
+    "bradlc.vscode-tailwindcss"
+    "daylerees.rainglow"
+    "expo.vscode-expo-tools"
+    "github.vscode-codeql"
+    "graphite.gti-vscode"
+    "jnoortheen.nix-ide"
+    "kickbacksai.kickbacks-ai"
+    "kisstkondoros.vscode-gutter-preview"
+    "llvm-vs-code-extensions.lldb-dap"
+    "marlinfirmware.auto-build"
+    "marus25.cortex-debug"
+    "mcu-debug.debug-tracker-vscode"
+    "mcu-debug.memory-view"
+    "mcu-debug.peripheral-viewer"
+    "mcu-debug.rtos-views"
+    "mechatroner.rainbow-csv"
+    "microsoft-isvexptools.powerplatform-vscode"
+    "mkhl.direnv"
+    "ms-azuretools.vscode-azure-functions-web"
+    "ms-azuretools.vscode-azurefunctions"
+    "ms-azuretools.vscode-azureresourcegroups"
+    "ms-azuretools.vscode-containers"
+    "ms-dotnettools.csdevkit"
+    "ms-dotnettools.csharp"
+    "ms-dotnettools.vscode-dotnet-runtime"
+    "ms-mssql.data-workspace-vscode"
+    "ms-mssql.mssql"
+    "ms-mssql.sql-bindings-vscode"
+    "ms-mssql.sql-database-projects-vscode"
+    "ms-python.debugpy"
+    "ms-python.python"
+    "ms-python.vscode-pylance"
+    "ms-python.vscode-python-envs"
+    "ms-sarifvscode.sarif-viewer"
+    "ms-vscode-remote.remote-containers"
+    "ms-vscode-remote.remote-ssh"
+    "ms-vscode-remote.remote-ssh-edit"
+    "ms-vscode.cmake-tools"
+    "ms-vscode.cpp-devtools"
+    "ms-vscode.cpptools"
+    "ms-vscode.cpptools-extension-pack"
+    "ms-vscode.cpptools-themes"
+    "ms-vscode.powershell"
+    "ms-vscode.remote-explorer"
+    "ms-vsliveshare.vsliveshare"
+    "paulober.pico-w-go"
+    "pinage404.nix-extension-pack"
+    "platformio.platformio-ide"
+    "raspberry-pi.raspberry-pi-pico"
+    "redhat.vscode-yaml"
+    "servicenow.fluent-language-extension"
+    "svelte.svelte-vscode"
+    "swiftlang.swift-vscode"
+    "visualstudiotoolsforunity.vstuc"
+    "vscode-icons-team.vscode-icons"
+    "wakatime.vscode-wakatime"
+  ];
+
+  # Local names for dev servers. macOS owns the rest of /etc/hosts, so this adds
+  # only the names that are missing.
+  system.activationScripts.extraActivation.text =
+    lib.concatMapStrings
+      (name: ''
+        if ! /usr/bin/awk -v n=${name} '!/^#/ { for (i = 2; i <= NF; i++) if ($i == n) f = 1 } END { exit !f }' /etc/hosts; then
+          printf '127.0.0.1\t%s\n' ${name} >> /etc/hosts
+        fi
+      '')
+      [
+        "www.mlh.local"
+        "api.mlh.local"
+        "auth.mlh.local"
+        "admin.mlh.local"
+        "veritas.pd.local"
+        "idp.pwl.local"
+        "core.pd.local"
+        "fundingfindr.localhost"
+      ];
 
   # The three AD forests. DCs as in the Ansible group_vars (ad_dcs), PDC
   # emulator first. A forest answers only while remus can route to its VLAN
