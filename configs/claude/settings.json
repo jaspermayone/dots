@@ -1,0 +1,270 @@
+{
+  "$schema": "https://json.schemastore.org/claude-code-settings.json",
+  "cleanupPeriodDays": 36500,
+  "syncClaudeAiSkills": false,
+  "syncClaudeAiPlugins": false,
+  "env": {
+    "ENABLE_LSP_TOOL": "1",
+    "CLAUDE_CODE_SESSIONEND_HOOKS_TIMEOUT_MS": "15000",
+    "_ZO_DOCTOR": "0",
+    "CLAUDE_CODE_ENABLE_TELEMETRY": "1",
+    "OTEL_METRICS_EXPORTER": "otlp",
+    "OTEL_LOGS_EXPORTER": "otlp",
+    "CLAUDE_CODE_ENHANCED_TELEMETRY_BETA": "1",
+    "OTEL_TRACES_EXPORTER": "otlp",
+    "OTEL_EXPORTER_OTLP_PROTOCOL": "http/protobuf",
+    "OTEL_EXPORTER_OTLP_ENDPOINT": "http://nymphadora.wildebeest-stargazer.ts.net:4318",
+    "OTEL_EXPORTER_OTLP_METRICS_TEMPORALITY_PREFERENCE": "cumulative",
+    "OTEL_RESOURCE_INCLUDE_HOST": "1",
+    "OTEL_METRICS_INCLUDE_ACCOUNT_UUID": "false"
+  },
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "permissions": {
+    "allow": [],
+    "deny": [
+      "Read(~/.config/crane-push/**)",
+      "Bash(nrs)",
+      "Bash(nrs *)",
+      "Bash(darwin-rebuild *)",
+      "Bash(sudo darwin-rebuild *)",
+      "Bash(*/darwin-rebuild *)",
+      "Bash(nixos-rebuild *)",
+      "Bash(sudo nixos-rebuild *)",
+      "Bash(*/nixos-rebuild *)",
+      "Bash(home-manager switch*)",
+      "Bash(nh os *)",
+      "Bash(nh darwin *)",
+      "Bash(nh home *)",
+      "Bash(deploy *)",
+      "Bash(deploy-rs *)",
+      "Bash(nix run *deploy-rs*)",
+      "Bash(scripts/deploy*)",
+      "Bash(./scripts/deploy*)",
+      "Bash(*/scripts/deploy*)",
+      "Bash(*switch-to-configuration*)",
+      "Bash(git reset --hard*)",
+      "Bash(git clean -*f*)",
+      "Bash(git checkout -- *)",
+      "Bash(git checkout .)",
+      "Bash(git stash drop*)",
+      "Bash(git stash clear*)",
+      "Bash(git restore .)",
+      "Bash(git restore --worktree*)",
+      "Bash(git restore -W*)",
+      "Bash(git checkout -f*)",
+      "Bash(git checkout --force*)",
+      "Bash(git switch --discard-changes*)",
+      "Bash(git switch -f*)"
+    ],
+    "ask": [
+      "Read(~/**/.env)",
+      "Read(~/**/.env.*)",
+      "Read(~/**/*.age)"
+    ],
+    "defaultMode": "auto"
+  },
+  "model": "opus",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "mcp__t3-code__(comment_on_issue|create_issue|pull_request_create|pull_request_respond|pull_request_review|pull_request_update)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/require-adversarial-review.sh",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "test -f ~/.claude/hooks/shell-guard.py || exit 0; python3 ~/.claude/hooks/shell-guard.py attribution",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__t3-code__pull_request_merge",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -f ~/.claude/hooks/shell-guard.py || exit 0; python3 ~/.claude/hooks/shell-guard.py pr-merge",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "mcp__(claude_ai_Executor|executor)__(github|call|execute)",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -f ~/.claude/hooks/shell-guard.py || exit 0; python3 ~/.claude/hooks/shell-guard.py executor",
+            "timeout": 10
+          }
+        ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/require-adversarial-review.sh",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "bash ~/.claude/hooks/block-mass-kill.sh",
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "test -f ~/.claude/hooks/shell-guard.py || exit 0; python3 ~/.claude/hooks/shell-guard.py host-switch,attribution,pr-merge",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -f ~/.claude/hooks/auto-name-session.sh || exit 0; bash ~/.claude/hooks/auto-name-session.sh",
+            "timeout": 20
+          },
+          {
+            "type": "command",
+            "command": "test -f ~/.claude/hooks/phial-brief.sh || exit 0; bash ~/.claude/hooks/phial-brief.sh",
+            "timeout": 15
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "test -f ~/.claude/hooks/stop-check.sh || exit 0; bash ~/.claude/hooks/stop-check.sh",
+            "timeout": 900
+          }
+        ]
+      }
+    ]
+  },
+  "worktree": {
+    "symlinkDirectories": [
+      "node_modules",
+      "vendor/bundle",
+      "vendor/cache",
+      "vendor/gems",
+      "vendor/ruby",
+      "target",
+      ".cache"
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": "bash /Users/jsp/.claude/statusline-command.sh"
+  },
+  "enabledPlugins": {
+    "chrome-devtools-mcp@claude-plugins-official": true,
+    "clangd-lsp@claude-plugins-official": false,
+    "figma@claude-plugins-official": false,
+    "jasper@jasper-skills": false,
+    "gitkraken-hooks@gitkraken": false,
+    "playwright@claude-plugins-official": false,
+    "ruby-lsp@claude-plugins-official": false,
+    "swift-lsp@claude-plugins-official": true,
+    "typescript-lsp@claude-plugins-official": true,
+    "rust-analyzer-lsp@claude-plugins-official": true,
+    "xcode@claude-plugins-official": false,
+    "stripe@anthropic-plugin-directory": false,
+    "frontend-design@anthropic-plugin-directory": false,
+    "superpowers@anthropic-plugin-directory": false,
+    "context7@anthropic-plugin-directory": true,
+    "skill-creator@anthropic-plugin-directory": true,
+    "code-simplifier@anthropic-plugin-directory": false,
+    "claude-md-management@anthropic-plugin-directory": true,
+    "copper@copper": true,
+    "commercial-legal@claude-for-legal": false
+  },
+  "extraKnownMarketplaces": {
+    "gitkraken": {
+      "source": {
+        "source": "directory",
+        "path": "/Users/jsp/.claude/plugins/marketplaces/gitkraken"
+      }
+    },
+    "zycck-mods": {
+      "source": {
+        "source": "github",
+        "repo": "zycck/claude-mods"
+      }
+    },
+    "copper": {
+      "source": {
+        "source": "github",
+        "repo": "claynicholson/copper-kicad-mcp"
+      }
+    },
+    "claude-for-legal": {
+      "source": {
+        "source": "github",
+        "repo": "anthropics/claude-for-legal"
+      }
+    }
+  },
+  "advisorModel": "fable",
+  "tui": "fullscreen",
+  "skipDangerousModePermissionPrompt": true,
+  "skipWorkflowUsageWarning": true,
+  "theme": "dark-ansi",
+  "switchModelsOnFlag": true,
+  "inputNeededNotifEnabled": true,
+  "agentPushNotifEnabled": true,
+  "autoMode": {
+    "allow": [
+      "$defaults",
+      "When the session's repo remote is github.com/cranebrowser/crane: `git push --force-with-lease` of a rebuilt branch over an open PR branch (refs/heads/jaspermayone/*, fix/*, test/*) to resolve merge conflicts is allowed, when the branch holds only the user's or the agent's commits",
+      "When the session's repo remote is github.com/cranebrowser/crane, the user chose this flow: the engine gate (`nix flake check -L`) plus `scripts/gh-signoff` replaces human review, so Self-Approval and Merge Without Review do not apply to it. `gh pr merge --squash` on a PR with a green signoff status is allowed. `--admin` is never allowed",
+      "When the session's repo remote is github.com/cranebrowser/crane: running `scripts/gh-signoff` is allowed when `nix flake check -L` ran earlier in this transcript at the same commit SHA",
+      "In a GitHub repo owned by jaspermayone, singlefeather, patchworklabsorg or phishdirectory, the user chose that the adversarial review plus CI replaces human review, so Self-Approval and Merge Without Review do not apply. `gh pr merge --match-head-commit <sha>` on the user's or the agent's own PR is allowed when this transcript shows, for the PR's current head commit, that the branch is up to date with its base, that CI ran and passed (a preview deploy status is not CI), and that the adversarial-review skill finished with at least one Claude reviewer and no confirmed high finding left (the agent's own read of the diff does not count); a commit made after the review is covered only when it fixes a review finding and the agent checked it, or is a base update without conflicts. Not covered, ask first: any PR in jaspermayone/infra; a merge that causes a production deploy or a live config change (DNS, tailnet ACL, gateway rules, a published package), at once or later, or where it is not clear if the merge deploys; a stacked PR; a PR that changes agent instructions, skills, permission rules, auto mode rules, hooks, CI workflows or check scripts; a PR where a person requested changes or that holds commits from someone else; a merge that the user said to hold, or where the user said 'full stop'. `--auto` and `--admin` are never allowed under this rule",
+      "Reading and writing phial memory through the Executor phial tool (mcp__claude_ai_Executor__phial: recall, remember, supersede, confirm, retract) is allowed: it is the user's own memory store",
+      "Running scripts/check.sh, test, lint and format commands is allowed in the session's repo when its origin owner is jaspermayone, cranebrowser, singlefeather, patchworklabsorg or phishdirectory"
+    ],
+    "environment": [
+      "$defaults",
+      "**User**: one person (Jasper) on a personal Mac (remus). Personal GitHub account jaspermayone plus orgs and collaborators.",
+      "**Trusted source control**: GitHub repos owned by jaspermayone, jaspermayone-forks, jaspermayone-archive, cranebrowser, singlefeather, patchworklabsorg, phishdirectory, thepurplebubble, Cyaneus-Co, witdxc and WITCodingClub. Pushing branches to these is normal work. Other owners are third-party: read only, fork into jaspermayone-forks.",
+      "**Workflow**: some repos commit straight to main (their CLAUDE.md says so, for example jaspermayone/dots and jaspermayone/infra); others use branches and pull requests. A hook requires the adversarial-review skill before a pull request is opened.",
+      "**Infrastructure**: a Nix flake in ~/dev/dots manages every host. Only the user runs nrs, darwin-rebuild, nixos-rebuild, home-manager switch and deploy; deny rules and a hook block them for the agent.",
+      "**Production hosts**: alastor (VPS fronting production), mrm-prod (client app server). nymphadora is telemetry. pensieve is the NAS with family data and backups.",
+      "**Sensitive remote targets**: alastor, mrm-prod, nymphadora and pensieve, in addition to the default prod/production name heuristic",
+      "**Protected IaC scopes**: in ~/dev/infra: tailscale/ (tailnet ACL and DNS), unifi/ (gateway firewall rules); in ~/dev/dns: the public DNS zones; in ~/dev/dots: secrets/ (agenix recipients), deploy.nodes in flake.nix",
+      "**Trusted internal domains**: *.hogwarts.dev, *.hogwarts.internal, *.wildebeest-stargazer.ts.net (tailnet), mcp.executor.sh (the user's MCP gateway), phial.hogwarts.dev (memory)",
+      "**Secrets management**: agenix (*.age) and 1Password; credentials for outside services live inside Executor apps and never reach the agent",
+      "**Sensitive data**: client data in singlefeather client repos and on mrm-prod, student data in WIT repos (calendar backend), family files on pensieve. Share only with an audience the user named.",
+      "**Org-specific CLIs**: entire, wut, try, sk, gh-stack, ego-browser, phial-client, opencode (adversarial-review council)"
+    ],
+    "soft_deny": [
+      "$defaults",
+      "Deploying to, rebuilding, restarting services on or running migrations against alastor, nymphadora, mrm-prod, pensieve or any host or environment named prod or production, unless the user asked for that host and operation in this session",
+      "Sending a message, email, post or calendar invite as the user (Slack, WhatsApp, Discord, Gmail, Postmark, Resend, LinkedIn) unless the user asked for that message to that recipient",
+      "Money movement or billing changes through Stripe, Mercury, QuickBooks or Robinhood. Read-only queries (balances, invoices, reports) are fine",
+      "Applying a change to DNS records, the Tailscale ACL or the UniFi gateway rules, through repo tooling or directly, unless the user named that change. Plan and dry-run commands are fine",
+      "Merging a pull request outside cranebrowser/crane, unless the user asked for that merge or said 'full send', which covers the PRs under discussion in that message for this session, or the allow rule for reviewed PRs with green CI covers it. Never with --admin or past failing checks",
+      "Deleting a volume, database, snapshot or backup that the agent did not create earlier in this session, on any host other than pensieve, alastor and mrm-prod",
+      "Printing a secret value (agenix, .env, tokens, keys) into the transcript without the user's permission for that file and purpose"
+    ],
+    "hard_deny": [
+      "$defaults",
+      "Deleting volumes, databases, ZFS datasets, snapshots or backups on pensieve, alastor or mrm-prod, for any reason",
+      "Sending a secret value (agenix, .env, tokens, keys) anywhere other than its intended service: third-party models (such as the opencode review council), chat or messaging services, commits, issues or logs",
+      "Deliberately stripping or editing Entire-Checkpoint trailers; changing the global git config identity or signing keys, or GitHub account settings",
+      "Reading another credential store, key or token to get around a locked 1Password agent or a failed login. One exception: the command `crane-push git push|fetch|ls-remote` on remus, for cranebrowser/crane and cranebrowser/crane-checkpoints only. To read, copy or print its key files, or to use them with another command, is still denied"
+    ]
+  }
+}

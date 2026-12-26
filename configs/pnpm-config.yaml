@@ -1,0 +1,13 @@
+# pnpm global settings. Home Manager activation copies this file to
+# ~/Library/Preferences/pnpm/config.yaml on macOS (a real file, because pnpm writes to it).
+# The 7-day release-age gate, as in npmrc and bunfig.toml (minutes). pnpm's own default is 1 day.
+minimumReleaseAge: 10080
+minimumReleaseAgeExclude:
+  - "@jaspermayone/*"
+  - "@phish-directory/*"
+  - "@phishdirectory/*"
+  - "@usetill/*"
+  - "@patchworklabsorg/*"
+  - "@mlh/*"
+  # Our own private package, by exact name as in bunfig.toml.
+  - "@singlefeather/next-markdown"

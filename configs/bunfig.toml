@@ -1,0 +1,12 @@
+[install]
+minimumReleaseAge = 604800
+minimumReleaseAgeExcludes = [
+  "@jaspermayone/*",
+  "@phish-directory/*",
+  "@phishdirectory/*",
+  "@usetill/*",
+  "@patchworklabsorg/*",
+  "@mlh/*",
+  # Our own private package. Bun does not match a scope glob for it, so name it exactly.
+  "@singlefeather/next-markdown",
+]

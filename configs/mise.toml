@@ -1,0 +1,20 @@
+[tools]
+# Node 22 ships npm 11.6.4, which ignores `min-release-age` in ~/.npmrc (npm 11.10 or later
+# reads it). This npm is listed before node, so it is the `npm` on PATH. Run `mise install`
+# after a rebuild, or `mise exec` installs it on first use.
+"npm:npm" = "11"
+# 22 stays the default. 24 is for Work IQ Dev Tools (wiqd), which needs Node 24.15 or later:
+# run it with `mise exec node@24 -- wiqd`. ~/dev/skills/bin/copilot-plugin.sh shares the
+# Copilot Chat plugin with it.
+node = ["22", "24"]
+ruby = "latest"
+
+[settings]
+# The 7-day release-age gate, as in npmrc, bunfig.toml and pnpm/config.yaml. Tested for the
+# npm backend (npm:npm); the core node and ruby plugins may not use it.
+minimum_release_age = "7d"
+idiomatic_version_file_enable_tools = []
+experimental = true
+# nix/packages/mise is the official binary, but self-update is disabled in
+# the Nix store, so mise wrongly suggests reinstalling from mise.run.
+disable_hints = ["optimized_mise_binary"]

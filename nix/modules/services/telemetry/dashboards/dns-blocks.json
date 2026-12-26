@@ -1,0 +1,257 @@
+{
+  "uid": "dns-blocks",
+  "title": "DNS blocks",
+  "tags": [
+    "dns",
+    "technitium"
+  ],
+  "schemaVersion": 38,
+  "version": 1,
+  "editable": true,
+  "timezone": "browser",
+  "time": {
+    "from": "now-24h",
+    "to": "now"
+  },
+  "refresh": "5m",
+  "description": "Blocked DNS queries on the hogwarts Technitium pair, from the query log on quibbler. Grafana reads two views, dns_volume (no names) and dns_blocked (blocked queries only), made by ansible/dns-report.yml. The group is derived from the client address; keep the CASE in step with dns_report_groups in ansible/inventory/group_vars/hogwarts.yml.",
+  "templating": {
+    "list": [
+      {
+        "name": "group",
+        "label": "Group",
+        "type": "custom",
+        "multi": true,
+        "includeAll": true,
+        "query": "family,jasper,roommates,iot,guest,servers,management,vpn,resolver-local,other",
+        "options": [],
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Queries",
+      "datasource": {
+        "type": "mysql",
+        "uid": "dnslogs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "dnslogs"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COUNT(*) AS queries FROM dns_volume WHERE $__timeFilter(timestamp) AND (CASE\n  WHEN client_ip LIKE '10.100.40.%' OR client_ip LIKE '10.40.3.%' THEN 'family'\n  WHEN client_ip LIKE '10.100.30.%' OR client_ip LIKE '10.10.0.%' OR client_ip LIKE '10.30.5.%' OR client_ip LIKE '10.30.3.%' THEN 'jasper'\n  WHEN client_ip LIKE '10.1.1.%' OR client_ip LIKE '10.40.5.%' THEN 'roommates'\n  WHEN client_ip LIKE '10.100.50.%' OR client_ip LIKE '10.50.3.%' OR client_ip LIKE '10.50.5.%' THEN 'iot'\n  WHEN client_ip LIKE '10.100.60.%' OR client_ip LIKE '10.60.3.%' OR client_ip LIKE '10.60.5.%' THEN 'guest'\n  WHEN client_ip LIKE '10.100.20.%' OR client_ip LIKE '10.100.55.%' OR client_ip LIKE '10.55.3.%' THEN 'servers'\n  WHEN client_ip LIKE '10.100.10.%' THEN 'management'\n  WHEN client_ip LIKE '10.100.70.%' THEN 'vpn'\n  WHEN client_ip LIKE '127.%' THEN 'resolver-local'\n  ELSE 'other' END) IN (${group:sqlstring})"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Blocked",
+      "datasource": {
+        "type": "mysql",
+        "uid": "dnslogs"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "dnslogs"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COALESCE(SUM(blocked), 0) AS blocked FROM dns_volume WHERE $__timeFilter(timestamp) AND (CASE\n  WHEN client_ip LIKE '10.100.40.%' OR client_ip LIKE '10.40.3.%' THEN 'family'\n  WHEN client_ip LIKE '10.100.30.%' OR client_ip LIKE '10.10.0.%' OR client_ip LIKE '10.30.5.%' OR client_ip LIKE '10.30.3.%' THEN 'jasper'\n  WHEN client_ip LIKE '10.1.1.%' OR client_ip LIKE '10.40.5.%' THEN 'roommates'\n  WHEN client_ip LIKE '10.100.50.%' OR client_ip LIKE '10.50.3.%' OR client_ip LIKE '10.50.5.%' THEN 'iot'\n  WHEN client_ip LIKE '10.100.60.%' OR client_ip LIKE '10.60.3.%' OR client_ip LIKE '10.60.5.%' THEN 'guest'\n  WHEN client_ip LIKE '10.100.20.%' OR client_ip LIKE '10.100.55.%' OR client_ip LIKE '10.55.3.%' THEN 'servers'\n  WHEN client_ip LIKE '10.100.10.%' THEN 'management'\n  WHEN client_ip LIKE '10.100.70.%' THEN 'vpn'\n  WHEN client_ip LIKE '127.%' THEN 'resolver-local'\n  ELSE 'other' END) IN (${group:sqlstring})"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Blocked %",
+      "datasource": {
+        "type": "mysql",
+        "uid": "dnslogs"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "dnslogs"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT 100 * COALESCE(SUM(blocked), 0) / GREATEST(COUNT(*), 1) AS pct FROM dns_volume WHERE $__timeFilter(timestamp) AND (CASE\n  WHEN client_ip LIKE '10.100.40.%' OR client_ip LIKE '10.40.3.%' THEN 'family'\n  WHEN client_ip LIKE '10.100.30.%' OR client_ip LIKE '10.10.0.%' OR client_ip LIKE '10.30.5.%' OR client_ip LIKE '10.30.3.%' THEN 'jasper'\n  WHEN client_ip LIKE '10.1.1.%' OR client_ip LIKE '10.40.5.%' THEN 'roommates'\n  WHEN client_ip LIKE '10.100.50.%' OR client_ip LIKE '10.50.3.%' OR client_ip LIKE '10.50.5.%' THEN 'iot'\n  WHEN client_ip LIKE '10.100.60.%' OR client_ip LIKE '10.60.3.%' OR client_ip LIKE '10.60.5.%' THEN 'guest'\n  WHEN client_ip LIKE '10.100.20.%' OR client_ip LIKE '10.100.55.%' OR client_ip LIKE '10.55.3.%' THEN 'servers'\n  WHEN client_ip LIKE '10.100.10.%' THEN 'management'\n  WHEN client_ip LIKE '10.100.70.%' THEN 'vpn'\n  WHEN client_ip LIKE '127.%' THEN 'resolver-local'\n  ELSE 'other' END) IN (${group:sqlstring})"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Devices",
+      "datasource": {
+        "type": "mysql",
+        "uid": "dnslogs"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 6,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "dnslogs"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COUNT(DISTINCT client_ip) AS devices FROM dns_volume WHERE $__timeFilter(timestamp) AND (CASE\n  WHEN client_ip LIKE '10.100.40.%' OR client_ip LIKE '10.40.3.%' THEN 'family'\n  WHEN client_ip LIKE '10.100.30.%' OR client_ip LIKE '10.10.0.%' OR client_ip LIKE '10.30.5.%' OR client_ip LIKE '10.30.3.%' THEN 'jasper'\n  WHEN client_ip LIKE '10.1.1.%' OR client_ip LIKE '10.40.5.%' THEN 'roommates'\n  WHEN client_ip LIKE '10.100.50.%' OR client_ip LIKE '10.50.3.%' OR client_ip LIKE '10.50.5.%' THEN 'iot'\n  WHEN client_ip LIKE '10.100.60.%' OR client_ip LIKE '10.60.3.%' OR client_ip LIKE '10.60.5.%' THEN 'guest'\n  WHEN client_ip LIKE '10.100.20.%' OR client_ip LIKE '10.100.55.%' OR client_ip LIKE '10.55.3.%' THEN 'servers'\n  WHEN client_ip LIKE '10.100.10.%' THEN 'management'\n  WHEN client_ip LIKE '10.100.70.%' THEN 'vpn'\n  WHEN client_ip LIKE '127.%' THEN 'resolver-local'\n  ELSE 'other' END) IN (${group:sqlstring})"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Blocked queries by group",
+      "datasource": {
+        "type": "mysql",
+        "uid": "dnslogs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "dnslogs"
+          },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT $__timeGroupAlias(timestamp, $__interval, 0), (CASE\n  WHEN client_ip LIKE '10.100.40.%' OR client_ip LIKE '10.40.3.%' THEN 'family'\n  WHEN client_ip LIKE '10.100.30.%' OR client_ip LIKE '10.10.0.%' OR client_ip LIKE '10.30.5.%' OR client_ip LIKE '10.30.3.%' THEN 'jasper'\n  WHEN client_ip LIKE '10.1.1.%' OR client_ip LIKE '10.40.5.%' THEN 'roommates'\n  WHEN client_ip LIKE '10.100.50.%' OR client_ip LIKE '10.50.3.%' OR client_ip LIKE '10.50.5.%' THEN 'iot'\n  WHEN client_ip LIKE '10.100.60.%' OR client_ip LIKE '10.60.3.%' OR client_ip LIKE '10.60.5.%' THEN 'guest'\n  WHEN client_ip LIKE '10.100.20.%' OR client_ip LIKE '10.100.55.%' OR client_ip LIKE '10.55.3.%' THEN 'servers'\n  WHEN client_ip LIKE '10.100.10.%' THEN 'management'\n  WHEN client_ip LIKE '10.100.70.%' THEN 'vpn'\n  WHEN client_ip LIKE '127.%' THEN 'resolver-local'\n  ELSE 'other' END) AS metric, COUNT(*) AS blocked FROM dns_blocked WHERE $__timeFilter(timestamp) AND (CASE\n  WHEN client_ip LIKE '10.100.40.%' OR client_ip LIKE '10.40.3.%' THEN 'family'\n  WHEN client_ip LIKE '10.100.30.%' OR client_ip LIKE '10.10.0.%' OR client_ip LIKE '10.30.5.%' OR client_ip LIKE '10.30.3.%' THEN 'jasper'\n  WHEN client_ip LIKE '10.1.1.%' OR client_ip LIKE '10.40.5.%' THEN 'roommates'\n  WHEN client_ip LIKE '10.100.50.%' OR client_ip LIKE '10.50.3.%' OR client_ip LIKE '10.50.5.%' THEN 'iot'\n  WHEN client_ip LIKE '10.100.60.%' OR client_ip LIKE '10.60.3.%' OR client_ip LIKE '10.60.5.%' THEN 'guest'\n  WHEN client_ip LIKE '10.100.20.%' OR client_ip LIKE '10.100.55.%' OR client_ip LIKE '10.55.3.%' THEN 'servers'\n  WHEN client_ip LIKE '10.100.10.%' THEN 'management'\n  WHEN client_ip LIKE '10.100.70.%' THEN 'vpn'\n  WHEN client_ip LIKE '127.%' THEN 'resolver-local'\n  ELSE 'other' END) IN (${group:sqlstring}) GROUP BY 1, 2 ORDER BY 1"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": {
+              "mode": "normal"
+            },
+            "fillOpacity": 70
+          }
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 6,
+      "type": "table",
+      "title": "Top blocked domains",
+      "datasource": {
+        "type": "mysql",
+        "uid": "dnslogs"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 14,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "dnslogs"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT qname AS domain, (CASE\n  WHEN client_ip LIKE '10.100.40.%' OR client_ip LIKE '10.40.3.%' THEN 'family'\n  WHEN client_ip LIKE '10.100.30.%' OR client_ip LIKE '10.10.0.%' OR client_ip LIKE '10.30.5.%' OR client_ip LIKE '10.30.3.%' THEN 'jasper'\n  WHEN client_ip LIKE '10.1.1.%' OR client_ip LIKE '10.40.5.%' THEN 'roommates'\n  WHEN client_ip LIKE '10.100.50.%' OR client_ip LIKE '10.50.3.%' OR client_ip LIKE '10.50.5.%' THEN 'iot'\n  WHEN client_ip LIKE '10.100.60.%' OR client_ip LIKE '10.60.3.%' OR client_ip LIKE '10.60.5.%' THEN 'guest'\n  WHEN client_ip LIKE '10.100.20.%' OR client_ip LIKE '10.100.55.%' OR client_ip LIKE '10.55.3.%' THEN 'servers'\n  WHEN client_ip LIKE '10.100.10.%' THEN 'management'\n  WHEN client_ip LIKE '10.100.70.%' THEN 'vpn'\n  WHEN client_ip LIKE '127.%' THEN 'resolver-local'\n  ELSE 'other' END) AS `group`, COUNT(*) AS blocks, COUNT(DISTINCT client_ip) AS devices FROM dns_blocked WHERE $__timeFilter(timestamp) AND (CASE\n  WHEN client_ip LIKE '10.100.40.%' OR client_ip LIKE '10.40.3.%' THEN 'family'\n  WHEN client_ip LIKE '10.100.30.%' OR client_ip LIKE '10.10.0.%' OR client_ip LIKE '10.30.5.%' OR client_ip LIKE '10.30.3.%' THEN 'jasper'\n  WHEN client_ip LIKE '10.1.1.%' OR client_ip LIKE '10.40.5.%' THEN 'roommates'\n  WHEN client_ip LIKE '10.100.50.%' OR client_ip LIKE '10.50.3.%' OR client_ip LIKE '10.50.5.%' THEN 'iot'\n  WHEN client_ip LIKE '10.100.60.%' OR client_ip LIKE '10.60.3.%' OR client_ip LIKE '10.60.5.%' THEN 'guest'\n  WHEN client_ip LIKE '10.100.20.%' OR client_ip LIKE '10.100.55.%' OR client_ip LIKE '10.55.3.%' THEN 'servers'\n  WHEN client_ip LIKE '10.100.10.%' THEN 'management'\n  WHEN client_ip LIKE '10.100.70.%' THEN 'vpn'\n  WHEN client_ip LIKE '127.%' THEN 'resolver-local'\n  ELSE 'other' END) IN (${group:sqlstring}) GROUP BY 1, 2 ORDER BY blocks DESC LIMIT 50"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "table",
+      "title": "Devices with the most blocks",
+      "datasource": {
+        "type": "mysql",
+        "uid": "dnslogs"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 12,
+        "w": 10,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "mysql",
+            "uid": "dnslogs"
+          },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT client_ip AS device, (CASE\n  WHEN client_ip LIKE '10.100.40.%' OR client_ip LIKE '10.40.3.%' THEN 'family'\n  WHEN client_ip LIKE '10.100.30.%' OR client_ip LIKE '10.10.0.%' OR client_ip LIKE '10.30.5.%' OR client_ip LIKE '10.30.3.%' THEN 'jasper'\n  WHEN client_ip LIKE '10.1.1.%' OR client_ip LIKE '10.40.5.%' THEN 'roommates'\n  WHEN client_ip LIKE '10.100.50.%' OR client_ip LIKE '10.50.3.%' OR client_ip LIKE '10.50.5.%' THEN 'iot'\n  WHEN client_ip LIKE '10.100.60.%' OR client_ip LIKE '10.60.3.%' OR client_ip LIKE '10.60.5.%' THEN 'guest'\n  WHEN client_ip LIKE '10.100.20.%' OR client_ip LIKE '10.100.55.%' OR client_ip LIKE '10.55.3.%' THEN 'servers'\n  WHEN client_ip LIKE '10.100.10.%' THEN 'management'\n  WHEN client_ip LIKE '10.100.70.%' THEN 'vpn'\n  WHEN client_ip LIKE '127.%' THEN 'resolver-local'\n  ELSE 'other' END) AS `group`, COUNT(*) AS queries, COALESCE(SUM(blocked), 0) AS blocked FROM dns_volume WHERE $__timeFilter(timestamp) AND (CASE\n  WHEN client_ip LIKE '10.100.40.%' OR client_ip LIKE '10.40.3.%' THEN 'family'\n  WHEN client_ip LIKE '10.100.30.%' OR client_ip LIKE '10.10.0.%' OR client_ip LIKE '10.30.5.%' OR client_ip LIKE '10.30.3.%' THEN 'jasper'\n  WHEN client_ip LIKE '10.1.1.%' OR client_ip LIKE '10.40.5.%' THEN 'roommates'\n  WHEN client_ip LIKE '10.100.50.%' OR client_ip LIKE '10.50.3.%' OR client_ip LIKE '10.50.5.%' THEN 'iot'\n  WHEN client_ip LIKE '10.100.60.%' OR client_ip LIKE '10.60.3.%' OR client_ip LIKE '10.60.5.%' THEN 'guest'\n  WHEN client_ip LIKE '10.100.20.%' OR client_ip LIKE '10.100.55.%' OR client_ip LIKE '10.55.3.%' THEN 'servers'\n  WHEN client_ip LIKE '10.100.10.%' THEN 'management'\n  WHEN client_ip LIKE '10.100.70.%' THEN 'vpn'\n  WHEN client_ip LIKE '127.%' THEN 'resolver-local'\n  ELSE 'other' END) IN (${group:sqlstring}) GROUP BY 1, 2 ORDER BY blocked DESC LIMIT 30"
+        }
+      ]
+    }
+  ]
+}

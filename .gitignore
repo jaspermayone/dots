@@ -1,0 +1,14 @@
+.envrc
+.direnv/
+
+# Nix build output symlinks
+result
+result-*
+
+# Key material — never commit
+*.key
+*.pem
+*.secret
+
+# Python bytecode from local runs of the service scripts
+__pycache__/

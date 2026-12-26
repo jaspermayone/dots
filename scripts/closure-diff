@@ -1,0 +1,131 @@
+#!/usr/bin/env bash
+# Closure diff for pull requests. .github/workflows/closure-diff.yml calls
+# each subcommand in turn; each one also runs by hand from the repo root.
+#
+#   scripts/closure-diff plan <base-rev>
+#       Evaluate every host at <base-rev> and at the working tree. Print a
+#       JSON object {changed: [...], unchanged: [...]}. Only evaluates, so it
+#       takes seconds, not a build.
+#   scripts/closure-diff build <host> <attr> <base-rev|""> <out-dir>
+#       Build the host at the working tree and at <base-rev>, then write
+#       <out-dir>/<host>.status and <out-dir>/<host>.txt (the dix output, or
+#       the tail of the build log on failure). Exits non-zero on failure.
+#   scripts/closure-diff comment <out-dir> <plan-json> <base-rev> <head-rev> <run-url>
+#       Print the PR comment body in Markdown.
+set -euo pipefail
+
+marker='<!-- closure-diff -->'
+
+# Each host's toplevel attribute and the runner that builds it. Evaluating
+# the host list (not hard-coding it) means a new host gets a diff with no
+# edit here.
+hosts() {
+  local apply='cs: builtins.mapAttrs (n: c: c.pkgs.stdenv.hostPlatform.system) cs'
+  {
+    nix eval --json .#nixosConfigurations --apply "$apply" |
+      jq -c 'to_entries[] | {host: .key, system: .value,
+        attr: "nixosConfigurations.\(.key).config.system.build.toplevel"}'
+    nix eval --json .#darwinConfigurations --apply "$apply" |
+      jq -c 'to_entries[] | {host: .key, system: .value,
+        attr: "darwinConfigurations.\(.key).system"}'
+  } | jq -c '. + {runner: {
+      "x86_64-linux": "ubuntu-latest",
+      "aarch64-linux": "ubuntu-24.04-arm",
+      "aarch64-darwin": "macos-latest"
+    }[.system]}'
+}
+
+plan() {
+  local base=$1 changed='[]' unchanged='[]' row host attr old new
+  while read -r row; do
+    host=$(jq -r .host <<<"$row")
+    attr=$(jq -r .attr <<<"$row")
+    new=$(nix eval --raw ".#$attr.drvPath")
+    # A host that does not exist at the base has no old closure. The build
+    # step reports its size instead of a diff.
+    old=$(nix eval --raw "git+file://$PWD?rev=$base#$attr.drvPath" 2>/dev/null || true)
+    if [ "$old" = "$new" ]; then
+      unchanged=$(jq -c --arg h "$host" '. + [$h]' <<<"$unchanged")
+    else
+      changed=$(jq -c --argjson r "$row" --arg b "${old:+$base}" '. + [$r + {base: $b}]' <<<"$changed")
+    fi
+  done < <(hosts)
+  jq -cn --argjson c "$changed" --argjson u "$unchanged" '{changed: $c, unchanged: $u}'
+}
+
+build() {
+  local host=$1 attr=$2 base=$3 out=$4 status=ok old new log
+  mkdir -p "$out"
+  log=$(mktemp)
+  # The head is built first: a broken head is the result that matters most.
+  # stderr goes to the job log and to $log, so a failure can quote its tail.
+  new=$(nix build --no-link --print-out-paths ".#$attr" 2> >(tee "$log" >&2)) ||
+    status="head build failed"
+  if [ "$status" = ok ] && [ -n "$base" ]; then
+    old=$(nix build --no-link --print-out-paths "git+file://$PWD?rev=$base#$attr" 2> >(tee "$log" >&2)) ||
+      status="base build failed"
+  fi
+
+  if [ "$status" != ok ]; then
+    tail -n 40 "$log" >"$out/$host.txt"
+  elif [ -n "$base" ]; then
+    nix run --inputs-from . nixpkgs#dix -- --color never "$old" "$new" >"$out/$host.txt"
+  else
+    status="new host"
+    nix path-info --closure-size --human-readable "$new" >"$out/$host.txt"
+  fi
+  echo "$status" >"$out/$host.status"
+  [ "$status" = ok ] || [ "$status" = "new host" ]
+}
+
+comment() {
+  local out=$1 plan=$2 base=$3 head=$4 run=$5 host status result
+  echo "$marker"
+  echo "## Closure diff"
+  echo
+  echo "Base \`${base:0:7}\`, head \`${head:0:7}\`. [Build logs]($run)."
+  echo
+  echo "| Host | Result |"
+  echo "| --- | --- |"
+  for host in $(jq -r '.changed[].host' <<<"$plan"); do
+    if [ ! -f "$out/$host.status" ]; then
+      result="no result, the job did not finish"
+    else
+      status=$(<"$out/$host.status")
+      case $status in
+        # "SIZE: 5.96 GiB -> 5.96 GiB" and "DIFF: 173 KiB" from dix.
+        ok) result=$(sed -n 's/^SIZE: \(.*\)/size \1/p; s/^DIFF: \(.*\)/diff \1/p' "$out/$host.txt" |
+          paste -sd ',' - | sed 's/,/, /g') ;;
+        *) result=$status ;;
+      esac
+    fi
+    echo "| \`$host\` | $result |"
+  done
+  for host in $(jq -r '.unchanged[]' <<<"$plan"); do
+    echo "| \`$host\` | no change |"
+  done
+
+  for host in $(jq -r '.changed[].host' <<<"$plan"); do
+    [ -f "$out/$host.txt" ] || continue
+    echo
+    echo "<details><summary><code>$host</code></summary>"
+    echo
+    echo '```'
+    # GitHub rejects a comment over 65536 characters.
+    head -c 12000 "$out/$host.txt"
+    [ "$(wc -c <"$out/$host.txt")" -le 12000 ] || printf '\n[truncated, see the build logs]\n'
+    echo '```'
+    echo
+    echo "</details>"
+  done
+}
+
+cmd=${1:-}
+shift || true
+case $cmd in
+  plan | build | comment) "$cmd" "$@" ;;
+  *)
+    sed -n '2,17p' "$0"
+    exit 2
+    ;;
+esac

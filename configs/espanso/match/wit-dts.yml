@@ -1,0 +1,22 @@
+# Prefix: ;ts. (WIT Tech Spot)
+
+matches:
+  - trigger: ";ts.nr-ticket"
+    label: "Tech Spot: no reply, close ticket"
+    search_terms: [techspot, no reply, close, ticket]
+    replace: Since we have not heard from you, we are going to close out this ticket. If you would like assistance please call us at 617-989-4500 or email us at techspot@wit.edu
+
+  - trigger: ";ts.nr-repair"
+    label: "Tech Spot: no reply, close repair ticket"
+    search_terms: [techspot, no reply, close, repair]
+    replace: Since we have not heard from you, we are going to close out this ticket. If you're still looking for this repair, please call us at 617-989-4500 or email us at techspot@wit.edu.
+
+  - trigger: ";ts.verify-id"
+    label: "Tech Spot: call us to verify identity"
+    search_terms: [techspot, password, reset, verify, identity]
+    replace: "For assistance with resetting your password and/or authenticating your account we would have to verify your identity. Please contact the Tech Spot at 617-989-4500 and reference this work order. We are open today from 9am - 5pm. We look forward to hearing from you soon."
+
+  - trigger: ";ts.repaired"
+    label: "Tech Spot: laptop repaired, ready for pickup"
+    search_terms: [techspot, laptop, repaired, pickup, loaner]
+    replace: "Your laptop has been repaired. Please come to Tech Spot with your WIT ID to receive it. If you were given a loaner, please return it as well, but make sure to back up your data beforehand, as it will be wiped as soon as you return it."

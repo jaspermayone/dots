@@ -1,0 +1,99 @@
+#!/usr/bin/env bash
+# shot: capture a screenshot on Wayland/Hyprland and print the file path.
+# Made for agent use: no clipboard, no notification, path on stdout.
+# Installed as the `shot` command by nix/modules/home/desktop/default.nix.
+set -euo pipefail
+
+usage() {
+  cat <<'USAGE'
+shot: capture a screenshot on Wayland/Hyprland and print the file path.
+
+  shot                  whole focused monitor
+  shot screen           same
+  shot output DP-1      a named monitor
+  shot window           the active window
+  shot area             drag a region with slurp (needs the user)
+
+  -s FACTOR   scale the output, e.g. -s 0.5 (default 1)
+  -d SECONDS  wait before the capture (default 0)
+  -o PATH     write to PATH instead of the cache dir
+  -j          write JPEG at quality 85 instead of PNG
+USAGE
+}
+
+scale=1
+delay=0
+out=""
+fmt=png
+
+while [[ ${1:-} == -* ]]; do
+  case $1 in
+    -s) scale=$2; shift 2 ;;
+    -d) delay=$2; shift 2 ;;
+    -o) out=$2; shift 2 ;;
+    -j) fmt=jpeg; shift ;;
+    -h | --help) usage; exit 0 ;;
+    *) echo "shot: unknown option $1" >&2; exit 2 ;;
+  esac
+done
+
+mode=${1:-screen}
+
+dir=${SHOT_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/shots}
+mkdir -p "$dir"
+if [[ -z $out ]]; then
+  ext=png
+  if [[ $fmt == jpeg ]]; then ext=jpg; fi
+  out="$dir/$(date +%Y%m%d-%H%M%S)-$mode.$ext"
+fi
+
+args=(-t "$fmt")
+if [[ $fmt == jpeg ]]; then args+=(-q 85); fi
+if [[ $scale != 1 ]]; then args+=(-s "$scale"); fi
+
+case $mode in
+  screen)
+    name=$(hyprctl monitors -j | jq -r '.[] | select(.focused) | .name')
+    args+=(-o "$name")
+    ;;
+  output)
+    if [[ -z ${2:-} ]]; then
+      echo "shot: output needs a monitor name" >&2
+      exit 2
+    fi
+    args+=(-o "$2")
+    ;;
+  window)
+    geom=$(hyprctl activewindow -j | jq -r '"\(.at[0]),\(.at[1]) \(.size[0])x\(.size[1])"')
+    if [[ $geom == *null* ]]; then
+      echo "shot: no active window" >&2
+      exit 1
+    fi
+    args+=(-g "$geom")
+    ;;
+  area)
+    geom=$(slurp) || {
+      echo "shot: region select cancelled" >&2
+      exit 1
+    }
+    args+=(-g "$geom")
+    ;;
+  *)
+    echo "shot: unknown mode $mode" >&2
+    exit 2
+    ;;
+esac
+
+if [[ $delay != 0 ]]; then sleep "$delay"; fi
+grim "${args[@]}" "$out"
+
+# Keep the cache small: the last 20 files only.
+if [[ $out == "$dir"/* ]]; then
+  find "$dir" -maxdepth 1 -type f -printf '%T@ %p\0' \
+    | sort -zrn \
+    | tail -z -n +21 \
+    | cut -z -d' ' -f2- \
+    | xargs -0 -r rm -f --
+fi
+
+echo "$out"

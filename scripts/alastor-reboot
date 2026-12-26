@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Reboot alastor through the Oracle API, for when the host stops answering ssh.
+#
+# A deploy that builds on alastor itself drives the 2-core box into swap: TCP
+# keeps accepting on 22 and 443, but no userspace answers, so ssh times out
+# during banner exchange and nixos-rebuild is no help. This is the way back
+# without the web console.
+#
+# Needs the oci CLI and ~/.oci/config, both of which nix/home/default.nix
+# installs on remus, dippet and luna. The signing key comes from agenix.
+#
+# SOFTRESET asks the guest to shut down cleanly first. Use --hard when the
+# guest is too far gone to respond, which is the usual case here.
+set -euo pipefail
+
+ALASTOR_OCID="ocid1.instance.oc1.iad.anuwcljt45rhzoqccwowite5xz4d24uqtv3zlp75zuzpmwx5n3ajlvp27sqq"
+
+ACTION="SOFTRESET"
+[[ "${1:-}" == "--hard" ]] && ACTION="RESET"
+
+command -v oci >/dev/null || {
+    echo "alastor-reboot: oci is not on PATH; rebuild this host first" >&2
+    exit 1
+}
+
+echo "alastor-reboot: sending $ACTION to alastor"
+oci compute instance action \
+    --action "$ACTION" \
+    --instance-id "$ALASTOR_OCID" \
+    --query 'data.{state:"lifecycle-state"}' \
+    --output table
+
+echo
+echo "alastor-reboot: watching for it to answer again (ctrl-c to stop)"
+for _ in $(seq 1 60); do
+    if curl -sf -o /dev/null --max-time 5 https://phial.hogwarts.dev/healthz; then
+        echo "alastor-reboot: phial is answering"
+        exit 0
+    fi
+    sleep 10
+done
+echo "alastor-reboot: still not answering after 10 minutes; check the console" >&2
+exit 1

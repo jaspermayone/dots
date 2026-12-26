@@ -1,0 +1,19 @@
+# espanso match file - WIT (Wentworth) related matches
+# Uses witw variable from secrets.yml (automatically loaded from match directory)
+
+# Prefix: ;wit. (for example ;wit.cc1000 for a course header)
+
+matches:
+  # - trigger: ";wit.cc1000"
+  #   replace: |
+  #     /* @formatter:off
+  #      *
+  #      * © {{fl_name}} <{{school_email}}> ({{witw}})
+  #      * {{school}}
+  #      * COMP 1000 - Fall 2025
+  #      * Professor Micah Schuster <schusterm@wit.edu>
+  #      *
+  #      * $|$
+  #      *
+  #      * @formatter:on
+  #      */

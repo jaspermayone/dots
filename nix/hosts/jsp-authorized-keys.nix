@@ -1,0 +1,14 @@
+# SSH public keys that may log in as jsp on the NixOS hosts. One list, so a new
+# key or a lost device is one edit here, not one per host.
+[
+  # Main key. Lives in 1Password and syncs to every device.
+  "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHm7lo7umraewipgQu1Pifmoo/V8jYGDHjBTmt+7SOCe me@jaspermayone.com"
+
+  # Post-quantum hybrid key (ML-DSA-44 + Ed25519), made 2026-12-09. A file on
+  # remus only (~/.ssh/id_mldsa44, passphrase), because 1Password cannot hold
+  # this key type yet. When it can, move to a 1Password key and delete this
+  # line. OpenSSH 10.6 names the type ssh-mldsa44-ed25519; 10.4 and 10.5 call it
+  # ssh-mldsa44-ed25519@openssh.com, so check the sshd version on a host
+  # before you count on this key there.
+  "ssh-mldsa44-ed25519 AAAAE3NzaC1tbGRzYTQ0LWVkMjU1MTkAAAVA8xOL1eUmzazkjnHj7QpGvTp8MJrYCf9sp0ZNG0vIweYMJcPEiV85dEOqRRP3hDOBqazpJr9uWBR6p+q5lhxTkSUWxELO8C/UBVqo/HS0vQmpJgHO+XwdEQVgsROBqFnxQJXYVHXEYRRcQ978u1+r6JSMvfuWrPguAK7UVnndyCiYV5SweOxKETpNGCYnpQRw5QS2GpC79njhVru1uEi/sRxHaKjkfmRgYAS+toPm6YvxDOiGdUUjQP66KdiPVe6wuW+VDkWcTNSxlV5JL+aCFym8qWgarqAX0isoRH7YDcFqbwHmHywLY91JjYcjgcDjghoFM/M3RjqzFNE0r5R4y6mGmTGbMmy0++ASQK4fAGS97HeCnCBgySex+XtGs77ITy4faNq9gRj/PGRGrEBSxW2PBrwd2//GWOxnIq+6vBVj6CMhKkwyugJnodH52cBgsj3OZdr5cmp4wuquroXbahRcqOudyW5R5zUn45lheDNkjCOKBvolzJEPUCmjNVaeGehjK0EUEOB5lM24z9NMMihGaC6MJdEXD5Uq4dBRTlyNkZrJR3gR6mqNG/uHfUtvwrY59fn/5nYoCPpRS1LE+5IX7KUshjyfnlo4aTLmwMqTJos8K+bLlUUrr7h4YOgjwfZvi3Qq4LDOCWzGr6tvYlDJ94HMOp4DMITm5zazhs9lB5BdFePQ/Axvrace6RpsFBMh6ZyNv8YqxAzp9kLUu3bqTXcqYs/XOE637aDFWXe8/uJQ1U5pDBaTq+krZDExwNGDTiuigVg8bwD9yvccBtZ9xKWVNIJvRVhttI+vBsZgcMNeM7xA1ToNLMrTIXxhc+tzsGaKCWgEY8CIaUHHZppoCLTch13tTJjbAmrx69zHs8mR5wYnmUXFGMo/QMkkECzNz5c1O0KrkeoajHLDuaW7i16UR+xPFu0QphRKXpwzy0wU0qyFXIh4wgptABvmMHxdTSyB9gAZJ/dAdZ8VCrOU48qrw1/m9IpuhwAGutIM9A1jWi/UrHw02dP1U6BnAlmoQsWFQiR3x+SBN2uAGDhJ3AmUr+5NgUpBqxOALNP0hZ6WNkXPO98RglT5Ixo0Oqe8j3uhLDiUw/clpp2/POELVu6FFW1hWj+dff3xDFUKLjV9n4I/Z4U4uKgpGl0nsn6hNdl8OJ/0FqZtuIlw84QfHL/T35zN7p0rjRRL56DyQseO81dnwtJkzx8UeqTWXnjzPQsNsXJqWhNFz0SwHjf5FjrUWtmSMUtnCsIQEl/zvMaRmPzHiFIMleWzVo6pAU2gbq88NF2Y3WBaSHj4ukC2lALMjvmlDX9+tJ9jEjbxcA1ih1YxnIwVr9AxNHMprNIl1NlCtY4XTfp+RfHCZiB+xjJA4I3unsmZ9SbfwhvM57zodFV6RQ/2B+BzqvtP6uaUQlgIU8Onx8H1EJ1KsTEjivoOs2RiIoP39jRVQcn9m2Y2O0GkL6lOCXN+0Hp0IJ5/kvc/WbsudSxSSd8VKZROzpj8Femm8XQkpq7BST9jBtiQrS1+reG8xbYkThFwZ7yFkwQYUOxtb20mYzZDONydra6YR5SC+HBNMAphUFOGY/lvyEty5SSCT4sbzxc1oIUmbxjT4Rj3mzf0qjH0B2db9Ehmb+fp8UTXv079GaDVQxUbXAifaSrTn/8F0jNB8nlgX5TVDGHLNJQV7BqxyookDggIkwDry8vbc6s6w5or1LUkIc4mDuATNUqsOy87T60QB6tK0e36kRFv0SV1hWKP0h76hDqF77K78AyxcV1FgSOo9/W8SxLieA+Y0MtF jaspermayone@remus"
+]

@@ -1,0 +1,115 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+FLAKE_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+
+usage() {
+    echo "Usage: deploy <hostname> [options]"
+    echo ""
+    echo "Deploy NixOS configuration to a machine"
+    echo ""
+    echo "Options:"
+    echo "  -l, --local     Use local flake instead of GitHub (refuses a dirty tree)"
+    echo "  -r, --rev SHA   Deploy this exact commit from GitHub (default: the main branch tip)"
+    echo "      --dirty     With -l, deploy uncommitted changes anyway"
+    echo "  -b, --boot      Only build and set as boot config (don't switch)"
+    echo "  -t, --test      Test config without adding to boot menu"
+    echo "  -h, --help      Show this help"
+    echo ""
+    echo "Examples:"
+    echo "  deploy alastor           # Deploy to alastor from GitHub"
+    echo "  deploy alastor -l        # Deploy to alastor from local flake"
+    echo "  deploy winky -r 7e9356e  # Deploy one reviewed commit"
+    echo "  deploy remus --boot      # Build for remus, activate on next boot"
+    exit 1
+}
+
+[[ $# -lt 1 ]] && usage
+
+HOST="$1"
+shift
+
+FLAKE="github:jaspermayone/dots"
+ACTION="switch"
+LOCAL=false
+REV=""
+DIRTY=false
+
+while [[ $# -gt 0 ]]; do
+    case "$1" in
+        -l|--local)
+            LOCAL=true
+            shift
+            ;;
+        -r|--rev)
+            [[ $# -ge 2 ]] || usage
+            REV="$2"
+            shift 2
+            ;;
+        --dirty)
+            DIRTY=true
+            shift
+            ;;
+        -b|--boot)
+            ACTION="boot"
+            shift
+            ;;
+        -t|--test)
+            ACTION="test"
+            shift
+            ;;
+        -h|--help)
+            usage
+            ;;
+        *)
+            echo "Unknown option: $1"
+            usage
+            ;;
+    esac
+done
+
+# Deploy a commit, not a working tree: a host then runs something that is in
+# the history and can be found again. Adapted from ImLunaHey/nixos-configs
+# (scripts/deploy.py), which deploys an exact committed revision only.
+if $LOCAL && [[ -n "$REV" ]]; then
+    echo "Use -l or -r, not both." >&2
+    exit 1
+elif $LOCAL; then
+    if ! $DIRTY && [[ -n "$(git -C "$FLAKE_ROOT" status --porcelain --untracked-files=no)" ]]; then
+        echo "The local tree has uncommitted changes. Commit them, or pass --dirty." >&2
+        exit 1
+    fi
+    FLAKE="$FLAKE_ROOT"
+    echo "Local tree at $(git -C "$FLAKE_ROOT" rev-parse --short HEAD)$($DIRTY && echo ' plus uncommitted changes')"
+elif [[ -n "$REV" ]]; then
+    [[ "$REV" =~ ^[0-9a-f]{7,40}$ ]] || { echo "--rev takes a commit hash, not '$REV'." >&2; exit 1; }
+    # A flake ref needs the full hash. Resolve a short one in the local clone.
+    FULL=$(git -C "$FLAKE_ROOT" rev-parse --verify --quiet "$REV^{commit}") \
+        || { echo "Commit $REV is not in the local clone. Run git fetch." >&2; exit 1; }
+    git -C "$FLAKE_ROOT" merge-base --is-ancestor "$FULL" origin/main \
+        || { echo "Commit $REV is not on origin/main. Push it first." >&2; exit 1; }
+    FLAKE="github:jaspermayone/dots/$FULL"
+fi
+
+CURRENT_HOST=$(hostname)
+
+echo "Deploying $HOST ($ACTION) from $FLAKE"
+
+if [[ "$HOST" == "alastor" && "$CURRENT_HOST" == "alastor" ]]; then
+    # alastor must never build its own system (max-jobs = 0, see flake.nix).
+    echo "Refusing to build alastor on alastor. Run 'deploy .#alastor' from remus." >&2
+    exit 1
+elif [[ "$HOST" == "$CURRENT_HOST" ]]; then
+    # Local deploy
+    sudo nixos-rebuild "$ACTION" --flake "$FLAKE#$HOST"
+else
+    # Remote deploy. Every host builds its own system except alastor, which
+    # must never build (see flake.nix), so alastor's is built here.
+    BUILD_HOST=(--build-host "$HOST")
+    [[ "$HOST" == "alastor" ]] && BUILD_HOST=()
+    nixos-rebuild "$ACTION" \
+        --flake "$FLAKE#$HOST" \
+        --target-host "$HOST" \
+        ${BUILD_HOST[@]+"${BUILD_HOST[@]}"} \
+        --use-remote-sudo
+fi

@@ -1,0 +1,88 @@
+--- a/channels/chan_websocket.c
++++ b/channels/chan_websocket.c
+@@ -1262,12 +1262,14 @@
+ 	ast_debug(3, "%s: WebSocket call requested to %s. cid: %s\n",
+ 		ast_channel_name(ast), dest, instance->connection_id);
+ 
+-	if (!ast_strlen_zero(instance->uri_params)) {
+-		ast_websocket_client_add_uri_params(instance->client, instance->uri_params);
+-	}
+-
+-	instance->websocket = ast_websocket_client_connect(instance->client,
+-		instance, ast_channel_name(ast), &result);
++	/*
++	 * Pass the v() parameters with this one connection. The shared client
++	 * object is the websocket_client configuration that every call to this
++	 * connection uses: parameters stored on it leak to later and concurrent
++	 * calls (asterisk/asterisk#2194).
++	 */
++	instance->websocket = ast_websocket_client_connect_with_params(instance->client,
++		instance->uri_params, instance, ast_channel_name(ast), &result);
+ 	if (!instance->websocket || result != WS_OK) {
+ 		ast_log(LOG_WARNING, "%s: WebSocket connection failed to %s: %s\n",
+ 			ast_channel_name(ast), dest, ast_websocket_result_to_str(result));
+--- a/include/asterisk/websocket_client.h
++++ b/include/asterisk/websocket_client.h
+@@ -139,6 +139,23 @@
+ 	void *lock_obj, const char *display_name, enum ast_websocket_result *result);
+ 
+ /*!
++ * \brief Connect to a websocket server with extra URI parameters for this
++ *        connection only.
++ *
++ * Unlike ast_websocket_client_add_uri_params(), the parameters are not stored
++ * on the shared client object, so they cannot leak to another call that uses
++ * the same websocket_client configuration.
++ *
++ * \param uri_params URLENCODED parameters to append to the URI, or NULL.
++ *
++ * The other parameters and the return value are as for
++ * ast_websocket_client_connect().
++ */
++struct ast_websocket *ast_websocket_client_connect_with_params(
++	struct ast_websocket_client *wc, const char *uri_params, void *lock_obj,
++	const char *display_name, enum ast_websocket_result *result);
++
++/*!
+  * \brief Add additional parameters to the URI.
+  *
+  * \param wc A pointer to the ast_websocket_structure
+--- a/res/res_websocket_client.c
++++ b/res/res_websocket_client.c
+@@ -246,6 +246,14 @@
+ struct ast_websocket *ast_websocket_client_connect(struct ast_websocket_client *wc,
+ 	void *lock_obj, const char *display_name, enum ast_websocket_result *result)
+ {
++	return ast_websocket_client_connect_with_params(wc, wc->uri_params, lock_obj,
++		display_name, result);
++}
++
++struct ast_websocket *ast_websocket_client_connect_with_params(
++	struct ast_websocket_client *wc, const char *uri_params, void *lock_obj,
++	const char *display_name, enum ast_websocket_result *result)
++{
+ 	int reconnect_counter = wc->reconnect_attempts;
+ 	char *uri = NULL;
+ 
+@@ -253,18 +261,18 @@
+ 		display_name = ast_sorcery_object_get_id(wc);
+ 	}
+ 
+-	if (!ast_strlen_zero(wc->uri_params)) {
++	if (!ast_strlen_zero(uri_params)) {
+ 		/*
+ 		 * If the configured URI doesn't already contain parameters, we append the
+ 		 * new ones to the URI path component with '?'.  If it does, we append the
+ 		 * new ones to the existing ones with a '&'.
+ 		 */
+ 		char sep = '?';
+-		uri = ast_alloca(strlen(wc->uri) + strlen(wc->uri_params) + 2);
++		uri = ast_alloca(strlen(wc->uri) + strlen(uri_params) + 2);
+ 		if (strchr(wc->uri, '?')) {
+ 			sep = '&';
+ 		}
+-		sprintf(uri, "%s%c%s", wc->uri, sep, wc->uri_params); /*Safe */
++		sprintf(uri, "%s%c%s", wc->uri, sep, uri_params); /*Safe */
+ 	}
+ 
+ 	while (1) {

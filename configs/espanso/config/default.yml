@@ -1,0 +1,27 @@
+# espanso configuration file
+# yaml-language-server: $schema=https://raw.githubusercontent.com/espanso/espanso/dev/schemas/config.schema.json
+
+# For a complete introduction, visit the official docs at: https://espanso.org/docs/
+
+# The search bar opens on Hyper+semicolon, bound outside espanso on both
+# platforms: skhd on the Macs (nix/darwin/default.nix) and Hyprland on luna
+# (nix/modules/home/desktop/hyprland.nix). Both run `espanso cmd search`.
+# espanso cannot take this bind itself, because its hotkey key set is only
+# letters, digits, F-keys, the arrows and SPACE, with no punctuation.
+# "OFF" is required, not just an absent key: espanso falls back to ALT+SPACE
+# when search_shortcut is missing.
+# It is quoted so the value cannot resolve as a YAML boolean, as espanso
+# does with the shortcut values in its own examples. Bare OFF also parses
+# with serde_yaml 0.8, which espanso uses, but the quotes do not rely on that.
+search_shortcut: "OFF"
+
+show_icon: true
+
+# The keyboard layout for the evdev detector and injector. espanso cannot read
+# it from a wlroots compositor, so without this it warns on every start and
+# falls back to a built-in default. Linux and Wayland only: espanso returns
+# early on macOS, so this line is inert on remus and dippet
+# (espanso/src/cli/worker/engine/keyboard_layout_util.rs). The value tracks
+# input.kb_layout in nix/modules/home/desktop/hyprland.nix.
+keyboard_layout:
+  layout: "us"

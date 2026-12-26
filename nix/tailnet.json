@@ -1,0 +1,21 @@
+{
+  "_comment": "Tailnet addresses that the repo names. `hosts` must equal the hosts block of policy.hujson. `other` holds the nodes that only the policy's tests name. Read by Nix (nix/tailnet.nix), by check-hosts.py in `nix flake check`, and by bin/check-hosts against the live tailnet.",
+  "hosts": {
+    "remus": "100.116.233.8",
+    "remus-6": "fd7a:115c:a1e0::a301:e909",
+    "luna": "100.64.11.11",
+    "luna-6": "fd7a:115c:a1e0::f32:b0c",
+    "nymphadora": "100.86.50.40",
+    "nymphadora-6": "fd7a:115c:a1e0::c32:3228",
+    "pw-seam": "100.87.183.57",
+    "pw-seam-6": "fd7a:115c:a1e0::8a32:b73a",
+    "pw-skein": "100.109.223.51",
+    "pw-skein-6": "fd7a:115c:a1e0::4732:df34",
+    "pw-hem": "100.67.124.123",
+    "pw-hem-6": "fd7a:115c:a1e0::d032:7c7c"
+  },
+  "other": {
+    "alastor": "100.104.201.50",
+    "esports-coach-01-windows": "100.91.26.24"
+  }
+}

@@ -1,0 +1,41 @@
+# espanso match file - PUBLIC matches only
+# Sensitive matches are in secrets.yml (encrypted with agenix)
+# For a complete introduction, visit the official docs at: https://espanso.org/docs/
+
+global_vars:
+  - name: newline
+    type: echo
+    params:
+      echo: "\n"
+  - name: space
+    type: echo
+    params:
+      echo: " "
+  - name: sp
+    type: echo
+    params:
+      echo: " "
+  - name: current_year
+    type: date
+    params:
+      format: "%Y"
+  - name: current_month
+    type: date
+    params:
+      format: "%m"
+  - name: current_day
+    type: date
+    params:
+      format: "%d"
+
+matches:
+  # Symbols
+  - trigger: ";sym.euro"
+    label: "Symbol: euro sign"
+    search_terms: [euro, currency]
+    replace: "\u20ac"
+
+  - trigger: ";html.div"
+    label: "HTML: div with cursor inside"
+    search_terms: [div, html]
+    replace: <div>$|$</div>

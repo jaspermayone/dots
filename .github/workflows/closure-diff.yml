@@ -1,0 +1,119 @@
+name: Closure diff
+
+# Builds every host the pull request changes, at the base and at the head,
+# and posts the dix closure diff as one PR comment. The logic is in
+# scripts/closure-diff, which also runs by hand.
+#
+# Report only. It is not a required check: a build can fail on a runner for
+# reasons that do not affect the host (disk space, a flaky test).
+
+on:
+  pull_request:
+    paths-ignore:
+      - "**.md"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: closure-diff-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  # Evaluate only: compare each host's drvPath at the base and the head. A
+  # pull request usually touches one host, so most hosts stop here.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      plan: ${{ steps.plan.outputs.plan }}
+      changed: ${{ steps.plan.outputs.changed }}
+      base: ${{ steps.plan.outputs.base }}
+      head: ${{ steps.plan.outputs.head }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: DeterminateSystems/nix-installer-action@main
+      - id: plan
+        # The checkout is the PR merge commit. Its first parent is the exact
+        # base it merges into.
+        run: |
+          base=$(git rev-parse HEAD^1)
+          plan=$(scripts/closure-diff plan "$base")
+          {
+            echo "base=$base"
+            echo "head=$(git rev-parse HEAD)"
+            echo "plan=$plan"
+            echo "changed=$(jq -c .changed <<<"$plan")"
+          } >>"$GITHUB_OUTPUT"
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.changed != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.changed) }}
+    name: build (${{ matrix.host }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 120
+    steps:
+      # Two closures of a full host do not fit in the free space of a stock
+      # Linux runner. These directories are toolchains the build never uses.
+      - name: Free disk space
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache /usr/local/share/boost
+          df -h /
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: DeterminateSystems/nix-installer-action@main
+      - name: Build and diff
+        env:
+          HOST: ${{ matrix.host }}
+          ATTR: ${{ matrix.attr }}
+          BASE: ${{ matrix.base }}
+        run: scripts/closure-diff build "$HOST" "$ATTR" "$BASE" diff
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: diff-${{ matrix.host }}
+          path: diff/
+          if-no-files-found: ignore
+
+  comment:
+    needs: [plan, build]
+    # Also runs when a build fails or when no host changed, so the comment
+    # never shows a result from an older push.
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: diff-*
+          path: diff
+          merge-multiple: true
+      - name: Post the comment
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PLAN: ${{ needs.plan.outputs.plan }}
+          BASE: ${{ needs.plan.outputs.base }}
+          HEAD: ${{ needs.plan.outputs.head }}
+          PR: ${{ github.event.pull_request.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          mkdir -p diff
+          scripts/closure-diff comment diff "$PLAN" "$BASE" "$HEAD" "$RUN_URL" >body.md
+          # Edit the comment from an earlier push. Do not add a new one.
+          id=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/comments" \
+            --jq '.[] | select(.body | startswith("<!-- closure-diff -->")) | .id' | head -n1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@body.md >/dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -F body=@body.md >/dev/null
+          fi

@@ -1,0 +1,398 @@
+{
+  "uid": "executor-tool-calls",
+  "title": "Executor tool calls",
+  "tags": [
+    "executor",
+    "agents"
+  ],
+  "schemaVersion": 38,
+  "version": 1,
+  "editable": true,
+  "timezone": "browser",
+  "time": {
+    "from": "now-30d",
+    "to": "now"
+  },
+  "refresh": "5m",
+  "description": "Every tool call agents made through Executor Cloud. Executor itself keeps only 30 days (toolCallRetentionDays is hardcoded), so the n8n workflow \"Executor tool call archive\" on floo copies the log into executor_archive on quibbler every night at 03:17. This dashboard reads the view v_tool_calls, never the base table: the table's `raw` column holds the full API object of every call, and any signed-in Grafana user can send arbitrary SQL to a datasource. Times in the database are UTC; the datasource sets timezone +00:00 and these panels render in the viewer's zone. COLOUR RULE: succeeded is blue and failed is red, because status-good green against status-critical red fails colourblind separation (CVD deltaE 4.1, deuteranopia). Never put the orange p95 series and the red failure series in one panel either: that pair measures 6.8 even in normal vision.",
+  "templating": {
+    "list": [
+      {
+        "name": "app",
+        "label": "App",
+        "type": "query",
+        "datasource": {
+          "type": "mysql",
+          "uid": "executor-archive"
+        },
+        "query": "SELECT DISTINCT app_name FROM v_tool_calls WHERE app_name IS NOT NULL ORDER BY app_name",
+        "refresh": 1,
+        "multi": true,
+        "includeAll": true,
+        "options": [],
+        "current": {
+          "selected": true,
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Calls archived",
+      "datasource": {
+        "type": "mysql",
+        "uid": "executor-archive"
+      },
+      "gridPos": { "x": 0, "y": 0, "w": 6, "h": 4 },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "mysql", "uid": "executor-archive" },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COUNT(*) AS calls\nFROM v_tool_calls\nWHERE $__timeFilter(started_at)\n  AND app_name IN (${app:sqlstring})"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Success rate",
+      "description": "Share of calls with status succeeded. The other statuses are failed, denied, expired and awaiting-approval.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "executor-archive"
+      },
+      "gridPos": { "x": 6, "y": 0, "w": 6, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#d03b3b", "value": null },
+              { "color": "#fab219", "value": 90 },
+              { "color": "#0ca30c", "value": 98 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "mysql", "uid": "executor-archive" },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT 100 * SUM(status = 'succeeded') / GREATEST(COUNT(*), 1) AS pct\nFROM v_tool_calls\nWHERE $__timeFilter(started_at)\n  AND app_name IN (${app:sqlstring})"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "stat",
+      "title": "Not succeeded",
+      "description": "Calls whose status is anything but succeeded.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "executor-archive"
+      },
+      "gridPos": { "x": 12, "y": 0, "w": 6, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed", "fixedColor": "#d03b3b" }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "mysql", "uid": "executor-archive" },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COALESCE(SUM(status <> 'succeeded'), 0) AS failed\nFROM v_tool_calls\nWHERE $__timeFilter(started_at)\n  AND app_name IN (${app:sqlstring})"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "stat",
+      "title": "Archive age",
+      "description": "Minutes since the archive workflow last wrote a row, from MAX(synced_at). This is the health signal for the nightly job: the schedule is daily, so amber at 26h and red at 48h mean a run was missed and the archive is falling behind. It deliberately IGNORES the dashboard time range, because freshness is absolute. ONE FALSE POSITIVE TO KNOW: synced_at only moves when at least one row is upserted, so a genuinely empty read window (no agent activity at all in the workflow's range) also makes this grow.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "executor-archive"
+      },
+      "gridPos": { "x": 18, "y": 0, "w": 6, "h": 4 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "m",
+          "decimals": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              { "color": "#0ca30c", "value": null },
+              { "color": "#fab219", "value": 1560 },
+              { "color": "#d03b3b", "value": 2880 }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "mysql", "uid": "executor-archive" },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT TIMESTAMPDIFF(MINUTE, MAX(synced_at), UTC_TIMESTAMP()) AS age_minutes\nFROM v_tool_calls"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Call volume",
+      "description": "Stacked by outcome. Succeeded is blue and not-succeeded is red on purpose: green against red fails CVD separation.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "executor-archive"
+      },
+      "gridPos": { "x": 0, "y": 4, "w": 24, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "stacking": { "mode": "normal" },
+            "fillOpacity": 70,
+            "lineWidth": 0
+          },
+          "min": 0,
+          "decimals": 0
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "succeeded" },
+            "properties": [
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "#3987e5" } }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "not succeeded" },
+            "properties": [
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "#d03b3b" } }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "mysql", "uid": "executor-archive" },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT\n  $__timeGroupAlias(started_at, $__interval),\n  SUM(status = 'succeeded') AS \"succeeded\",\n  SUM(status <> 'succeeded') AS \"not succeeded\"\nFROM v_tool_calls\nWHERE $__timeFilter(started_at)\n  AND app_name IN (${app:sqlstring})\nGROUP BY 1\nORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "Call duration",
+      "description": "p50 and p95 of durationMs per bucket. Both series are milliseconds on ONE axis; never add a second y-axis here. MariaDB needs PERCENTILE_CONT as a window function, hence SELECT DISTINCT over a PARTITION BY rather than a GROUP BY.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "executor-archive"
+      },
+      "gridPos": { "x": 0, "y": 12, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "ms",
+          "min": 0,
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "auto",
+            "pointSize": 8,
+            "spanNulls": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "p50" },
+            "properties": [
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "#3987e5" } }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "p95" },
+            "properties": [
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "#d95926" } }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "legend": { "displayMode": "list", "placement": "bottom", "showLegend": true },
+        "tooltip": { "mode": "multi", "sort": "none" }
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "mysql", "uid": "executor-archive" },
+          "format": "time_series",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT DISTINCT\n  FLOOR(UNIX_TIMESTAMP(started_at) / GREATEST(1, $__interval_ms / 1000)) * GREATEST(1, $__interval_ms / 1000) AS \"time\",\n  PERCENTILE_CONT(0.5) WITHIN GROUP (ORDER BY duration_ms)\n    OVER (PARTITION BY FLOOR(UNIX_TIMESTAMP(started_at) / GREATEST(1, $__interval_ms / 1000))) AS \"p50\",\n  PERCENTILE_CONT(0.95) WITHIN GROUP (ORDER BY duration_ms)\n    OVER (PARTITION BY FLOOR(UNIX_TIMESTAMP(started_at) / GREATEST(1, $__interval_ms / 1000))) AS \"p95\"\nFROM v_tool_calls\nWHERE $__timeFilter(started_at)\n  AND duration_ms IS NOT NULL\n  AND app_name IN (${app:sqlstring})\nORDER BY 1"
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "bargauge",
+      "title": "Calls by app",
+      "description": "Magnitude by category, so one hue rather than a colour per app: a colour per app would spend the categorical palette on labels the bars already carry.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "executor-archive"
+      },
+      "gridPos": { "x": 12, "y": 12, "w": 12, "h": 8 },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed", "fixedColor": "#3987e5" },
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": [], "fields": "", "values": true },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "text"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "mysql", "uid": "executor-archive" },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COALESCE(app_name, '(none)') AS app, COUNT(*) AS calls\nFROM v_tool_calls\nWHERE $__timeFilter(started_at)\n  AND app_name IN (${app:sqlstring})\nGROUP BY 1\nORDER BY calls DESC"
+        }
+      ]
+    },
+    {
+      "id": 8,
+      "type": "table",
+      "title": "Tools",
+      "description": "More than a handful of tools all carry meaning, so this is a table rather than more colours. Sorted by call count.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "executor-archive"
+      },
+      "gridPos": { "x": 0, "y": 20, "w": 12, "h": 9 },
+      "fieldConfig": {
+        "defaults": {
+          "custom": { "align": "auto" }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byName", "options": "calls" },
+            "properties": [
+              { "id": "custom.cellOptions", "value": { "type": "gauge", "mode": "basic" } },
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "#3987e5" } },
+              { "id": "custom.width", "value": 110 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "not ok" },
+            "properties": [
+              { "id": "color", "value": { "mode": "fixed", "fixedColor": "#d03b3b" } },
+              { "id": "custom.width", "value": 80 }
+            ]
+          },
+          {
+            "matcher": { "id": "byName", "options": "avg ms" },
+            "properties": [
+              { "id": "unit", "value": "ms" },
+              { "id": "custom.width", "value": 90 }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "showHeader": true,
+        "sortBy": [{ "displayName": "calls", "desc": true }]
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "mysql", "uid": "executor-archive" },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT\n  tool,\n  COALESCE(app_name, '(none)') AS app,\n  COUNT(*) AS calls,\n  ROUND(AVG(duration_ms)) AS \"avg ms\",\n  COALESCE(SUM(status <> 'succeeded'), 0) AS \"not ok\"\nFROM v_tool_calls\nWHERE $__timeFilter(started_at)\n  AND app_name IN (${app:sqlstring})\nGROUP BY tool, app\nORDER BY calls DESC\nLIMIT 50"
+        }
+      ]
+    },
+    {
+      "id": 9,
+      "type": "bargauge",
+      "title": "Failures by error type",
+      "description": "errorType of the calls that did not succeed. One hue, not the red used for failure counts elsewhere: red beside the orange p95 series fails separation, and every bar here is already a failure, so the title carries the meaning.",
+      "datasource": {
+        "type": "mysql",
+        "uid": "executor-archive"
+      },
+      "gridPos": { "x": 12, "y": 20, "w": 12, "h": 9 },
+      "fieldConfig": {
+        "defaults": {
+          "color": { "mode": "fixed", "fixedColor": "#3987e5" },
+          "decimals": 0,
+          "min": 0
+        },
+        "overrides": []
+      },
+      "options": {
+        "reduceOptions": { "calcs": [], "fields": "", "values": true },
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "showUnfilled": true,
+        "valueMode": "text"
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": { "type": "mysql", "uid": "executor-archive" },
+          "format": "table",
+          "rawQuery": true,
+          "editorMode": "code",
+          "rawSql": "SELECT COALESCE(error_type, '(none recorded)') AS error_type, COUNT(*) AS failures\nFROM v_tool_calls\nWHERE $__timeFilter(started_at)\n  AND status <> 'succeeded'\n  AND app_name IN (${app:sqlstring})\nGROUP BY 1\nORDER BY failures DESC"
+        }
+      ]
+    }
+  ]
+}
