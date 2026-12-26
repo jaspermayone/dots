@@ -6,6 +6,22 @@
   ...
 }:
 with lib;
+let
+  # `git feat -s api -a "drop v1"` commits as "feat(api)!: drop v1". Same
+  # options as the git-commit plugin of oh-my-zsh, which wrote these aliases
+  # into the old ~/.gitconfig.
+  commitAlias =
+    type:
+    "!a() { "
+    + "scope=; bang=; msg=; "
+    + "while [ $# -ne 0 ]; do case \"$1\" in "
+    + "-s|--scope) [ -n \"$2\" ] || { echo 'Missing scope!' >&2; return 1; }; scope=\"$2\"; shift 2;; "
+    + "-a|--attention) bang=!; shift;; "
+    + "*) msg=\"$msg $1\"; shift;; "
+    + "esac; done; "
+    + "git commit -m \"${type}\${scope:+($scope)}$bang:$msg\"; "
+    + "}; a";
+in
 {
   options.jsp.git = {
     enable = mkEnableOption "Git configuration";
@@ -100,6 +116,13 @@ with lib;
           condition = "gitdir/i:~/dev/work/mlh/eng/**";
         }
         {
+          path = pkgs.writeText "gitconfig-fundingfindr" ''
+            [user]
+              email = jasper@fundingfindr.co
+          '';
+          condition = "gitdir/i:~/dev/work/fundingfindr/**";
+        }
+        {
           path = pkgs.writeText "gitconfig-patchwork" ''
             [user]
               email = jasper@patchworklabs.org
@@ -159,6 +182,11 @@ with lib;
         # Claude Code
         ".llm-orc/*"
         "CLAUDE.local.md"
+        "**/.claude/settings.local.json"
+        "**/.claude/.cc-writes/"
+
+        # wut worktrees
+        ".worktrees"
       ];
 
       settings = {
@@ -166,7 +194,6 @@ with lib;
           # Quick shortcuts
           co = "checkout";
           br = "branch";
-          ci = "commit";
           st = "status";
           unstage = "reset HEAD --";
           last = "log -1 HEAD";
@@ -237,6 +264,24 @@ with lib;
 
           # Show the user email for the current repository
           whoami = "config user.email";
+        }
+        # One alias for each Conventional Commits type. `ci` is one of them, so
+        # it is not a short form of `commit`.
+        // genAttrs [
+          "build"
+          "chore"
+          "ci"
+          "docs"
+          "feat"
+          "fix"
+          "perf"
+          "refactor"
+          "style"
+          "test"
+          "wip"
+        ] commitAlias
+        // {
+          rev = commitAlias "revert";
         };
 
         user = {
@@ -273,11 +318,11 @@ with lib;
 
         diff = {
           algorithm = "histogram";
-          tool = "windsurf";
+          tool = "vscode";
           renames = "copies"; # Detect copies as well as renames
         };
 
-        "difftool \"windsurf\"".cmd = "windsurf --diff $LOCAL $REMOTE";
+        "difftool \"vscode\"".cmd = "code --wait --diff $LOCAL $REMOTE";
 
         # Binary file diff using hexdump
         "diff \"bin\"".textconv = "hexdump -v -C";
@@ -288,13 +333,24 @@ with lib;
           binary = true;
         };
 
+        # KiCad files change on each save (dates, #PWR numbers). A repo turns
+        # these on in its .gitattributes.
+        "filter \"kicad_project\"" = {
+          clean = "sed -E 's/^update=.*$/update=Date/'";
+          smudge = "cat";
+        };
+        "filter \"kicad_sch\"" = {
+          clean = "sed -E 's/#(PWR|FLG)[0-9]+/#\\1?/'";
+          smudge = "cat";
+        };
+
         # Include summaries of merged commits in merge commit messages
         merge.log = true;
 
         pull.rebase = true;
 
         push = {
-          default = "simple";
+          default = "upstream";
           followTags = true;
           autoSetupRemote = true;
         };
@@ -433,6 +489,7 @@ with lib;
               helper = "osxkeychain";
             };
             "credential \"https://dev.azure.com\"".useHttpPath = true;
+            "credential \"https://git.heroku.com\"".helper = "!heroku git:credentials";
           }
         else
           {
