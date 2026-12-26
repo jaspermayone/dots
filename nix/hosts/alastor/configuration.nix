@@ -200,6 +200,20 @@ in
   services.fail2ban = {
     enable = true;
     maxretry = 5;
+    # Never ban the tailnet: it is the way back in after a ban on a public address.
+    ignoreIP = [
+      "100.64.0.0/10"
+      "fd7a:115c:a1e0::/48"
+    ];
+    # Each new ban of the same address is longer, up to one week.
+    bantime-increment = {
+      enable = true;
+      maxtime = "168h";
+      overalljails = true;
+    };
+    # The ban count comes from this history. The default of 1 day is shorter
+    # than the longest ban, so the count would start again.
+    daemonSettings.Definition.dbpurgeage = "30d";
   };
 
   # Tailscale VPN

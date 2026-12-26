@@ -240,6 +240,7 @@
             ./nix/hosts/${hostname}/configuration.nix
             ./nix/modules/system/nh.nix
             ./nix/modules/system/probes
+            ./nix/modules/system/tailscale-deferred-restart.nix
             agenix.nixosModules.default
             tgirlpkgs.nixosModules.default
             inputs.disko.nixosModules.disko
@@ -271,6 +272,7 @@
             ./nix/hosts/${hostname}/configuration.nix
             ./nix/modules/system/nh.nix
             ./nix/modules/system/probes
+            ./nix/modules/system/tailscale-deferred-restart.nix
             agenix.nixosModules.default
             inputs.disko.nixosModules.disko
             unstable-overlays

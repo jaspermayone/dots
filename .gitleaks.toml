@@ -1,0 +1,10 @@
+# The default rules, plus the post-quantum age identities this repo uses. The
+# default age rule matches only the classic AGE-SECRET-KEY-1 form (8.30.1).
+[extend]
+useDefault = true
+
+[[rules]]
+id = "age-pq-secret-key"
+description = "Post-quantum age identity"
+regex = '''AGE-SECRET-KEY-PQ-1[0-9A-Z]{40,}'''
+keywords = ["age-secret-key-pq-1"]

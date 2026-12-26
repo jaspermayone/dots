@@ -1,0 +1,46 @@
+#!/usr/bin/env bash
+# Stop a commit that would add a plain-text secret. Turn it on once per clone:
+#   git config core.hooksPath .githooks
+# To skip a false positive, put `gitleaks:allow` in a comment on that line.
+# From matmanna/dots.
+set -euo pipefail
+
+fail=0
+
+# 1. Everything in secrets/ must be an age file, except the public parts.
+while IFS= read -r -d '' f; do
+  case "$f" in
+    secrets/secrets.nix | secrets/CLAUDE.md) continue ;;
+    secrets/recipients/*.pq)
+      # Public keys only. The private identity.pq has the same extension.
+      if [ "$(git cat-file blob ":$f" | grep -cv '^age1pq1[0-9a-z]*$' || true)" != 0 ]; then
+        echo "pre-commit: $f holds something other than age1pq1 public keys." >&2
+        fail=1
+      fi
+      continue
+      ;;
+  esac
+  # The first line of a binary or an armored age file.
+  header=$(git cat-file blob ":$f" | head -c 34 | tr -d '\0' | head -n 1 || true)
+  case "$header" in
+    "age-encryption.org/v1" | "-----BEGIN AGE ENCRYPTED FILE-----") ;;
+    *)
+      echo "pre-commit: $f is not age-encrypted. Use agenix -e." >&2
+      fail=1
+      ;;
+  esac
+done < <(git diff --cached --name-only --no-renames --diff-filter=ACMT -z -- secrets)
+
+# 2. Scan the staged changes for credentials (.gitleaks.toml). nix/modules/home/shell.nix
+#    installs gitleaks; before the first rebuild, or on a server, nix runs it.
+if command -v gitleaks >/dev/null 2>&1; then
+  gitleaks=(gitleaks)
+else
+  gitleaks=(nix run --inputs-from . nixpkgs#gitleaks --)
+fi
+if ! "${gitleaks[@]}" git --staged --no-banner --redact --verbose --exit-code 1 . >&2; then
+  echo "pre-commit: gitleaks found a possible secret, or it could not run." >&2
+  fail=1
+fi
+
+exit "$fail"

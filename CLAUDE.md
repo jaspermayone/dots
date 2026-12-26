@@ -35,6 +35,9 @@ scripts/deploy <host> [-l|-r <sha>|--boot|--test] # nixos-rebuild wrapper; -l: l
 Stop hook runs it. `nix flake check` and a successful build are the real gates: `nix flake check`
 needs the remote linux builder, so it is not in `check.sh`.
 
+`.githooks/pre-commit` stops a commit that adds a file to `secrets/` that is not age-encrypted, or a
+credential that `gitleaks` finds. Turn it on once per clone: `git config core.hooksPath .githooks`.
+
 ## Secrets
 
 ```bash

@@ -965,6 +965,7 @@ in
 
       # Encryption
       age # Modern encryption tool
+      gitleaks # Secret scan in this repo's .githooks/pre-commit
 
       # Dev tools
       flyctl # Fly.io CLI
