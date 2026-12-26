@@ -3,6 +3,7 @@
   config,
   pkgs,
   isDarwin,
+  hostname,
   ...
 }:
 with lib;
@@ -350,7 +351,9 @@ in
         pull.rebase = true;
 
         push = {
-          default = "upstream";
+          # remus only: `upstream` sends a branch made from origin/main straight
+          # to main. The other hosts run agents, so there git must refuse that.
+          default = if hostname == "remus" then "upstream" else "simple";
           followTags = true;
           autoSetupRemote = true;
         };

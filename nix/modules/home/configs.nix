@@ -33,6 +33,8 @@ let
     "/sbin"
   ];
 
+  entireBrain = "${config.home.homeDirectory}/.local/share/entire/plugins/bin/entire-brain";
+
   # MCP servers of Claude Code on remus. rea has its own module (rea.nix).
   claudeMcpServers = builtins.toJSON {
     clop = {
@@ -309,21 +311,17 @@ in
     config = {
       Label = "io.entire.brain-watch.a2d3fd66";
       ProgramArguments = [
-        "/bin/sh"
-        "-c"
-        ''
-          brain="$HOME/.local/share/entire/plugins/bin/entire-brain"
-          [ -x "$brain" ] || exit 0
-          exec "$brain" workspace watch --distill
-        ''
+        entireBrain
+        "workspace"
+        "watch"
+        "--distill"
       ];
       EnvironmentVariables = {
         ENTIRE_PLUGIN_DATA_DIR = "/Users/jsp/.local/share/entire/plugins/data/brain";
         PATH = "/Users/jsp/.local/share/entire/plugins/bin:${jobPath}";
       };
-      RunAtLoad = true;
-      # Restart after a crash, but not when the plugin is missing (exit 0).
-      KeepAlive.SuccessfulExit = false;
+      # Runs while the plugin is installed, and starts when it appears.
+      KeepAlive.PathState.${entireBrain} = true;
       ThrottleInterval = 60;
       ProcessType = "Background";
       LowPriorityIO = true;
@@ -331,6 +329,13 @@ in
       StandardErrorPath = "/Users/jsp/.local/state/entire/logs/watch.log";
     };
   };
+
+  # launchd does not make the folder of a log file.
+  home.activation.jobLogFolders = lib.mkIf isRemus (
+    lib.hm.dag.entryBetween [ "setupLaunchAgents" ] [ "writeBoundary" ] ''
+      run mkdir -p "$HOME/Library/Logs/phial-client" "$HOME/.local/state/entire/logs"
+    ''
+  );
 
   # Claude Code writes ~/.claude.json itself, so it cannot be a store link. Set
   # only these servers and keep every other key. A running session can write its

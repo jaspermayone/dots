@@ -162,6 +162,12 @@
   # passwords, API tokens and the Android signing key of the wespta reader app
   # (lose that key and the installed app cannot be updated). Each switch writes
   # these files again, so after a change to one, run agenix -e on its secret too.
+  #
+  # agenix makes a missing folder as root, so make these as jsp first.
+  system.activationScripts.preActivation.text = ''
+    /usr/bin/sudo -u jsp -H /bin/mkdir -p \
+      /Users/jsp/.config/mailtrail /Users/jsp/.config/patchwork /Users/jsp/.config/wespta-reader
+  '';
   age.secrets.ansible-vault-pass = {
     file = ../../../secrets/ansible-vault-pass.age;
     path = "/Users/jsp/.vault-pass";
@@ -455,6 +461,10 @@
     "t3-code"
     "xquartz"
     "xykong/tap/flux-markdown"
+    # `brew bundle` needs its `code` command for homebrew.vscode below. If VS Code
+    # was installed by hand, run this once before the switch, or the switch fails:
+    # brew install --cask --adopt visual-studio-code
+    "visual-studio-code"
     # Hopper, REA's deep-analysis provider (nix/modules/home/rea.nix), is not a cask:
     # the cask installs a demo build in /Applications, and the licensed copy lives in
     # ~/Applications (2026-12-03).
