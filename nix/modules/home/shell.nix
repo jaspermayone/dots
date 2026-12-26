@@ -468,10 +468,7 @@ in
       ".." = "cd ..";
       "..." = "cd ../..";
 
-      # Safety
-      rm = "rm -i";
-      cp = "cp -i";
-      mv = "mv -i";
+      # Safety: rm, cp and mv ask first. They are functions in initContent.
       rr = "rm -Rf";
 
       # Enhanced commands
@@ -669,6 +666,16 @@ in
           fpath=("$_entire_comp" $fpath)
           unset _entire_comp
         fi
+
+        # Ask before a delete or an overwrite, but only when a person can
+        # answer: stdin or stderr is a terminal. An agent's shell has none: the
+        # question waited for the whole timeout of the call, and the file
+        # stayed.
+        for _ask_cmd in rm cp mv; do
+          unalias $_ask_cmd 2>/dev/null
+          functions[$_ask_cmd]="if [[ -t 0 || -t 2 ]]; then command $_ask_cmd -i \"\$@\"; else command $_ask_cmd \"\$@\"; fi"
+        done
+        unset _ask_cmd
 
         # wut (workspace manager) comes from Homebrew, not Nix, so its init
         # cannot be made at build time. It is cached and made again only when

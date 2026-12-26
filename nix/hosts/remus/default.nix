@@ -260,6 +260,25 @@
     serviceConfig.StartInterval = 300;
   };
 
+  # Put the sticky bit back on /private/tmp when something removes it. On
+  # 2026-12-26 it was 0777 after a boot, so any local process could replace
+  # another user's files there, and Claude Code turned off its cross-session
+  # messaging. The likely cause is the Autodesk Access service, which runs as
+  # root: its provenance mark was on the directory. Each repair is logged to
+  # /var/log/tmp-sticky-bit.log. Remove this when Autodesk is gone from remus
+  # and the log shows no new repair after a few reboots.
+  launchd.daemons.tmp-sticky-bit = {
+    script = ''
+      if [ ! -k /private/tmp ]; then
+        mode=$(/usr/bin/stat -f %Sp /private/tmp)
+        /bin/chmod 1777 /private/tmp
+        echo "$(/bin/date '+%F %T') /private/tmp was $mode, set to 1777" >> /var/log/tmp-sticky-bit.log
+      fi
+    '';
+    serviceConfig.RunAtLoad = true;
+    serviceConfig.StartInterval = 300;
+  };
+
   # Laptop-specific nix packages
   environment.systemPackages = with pkgs; [
     coreutils
