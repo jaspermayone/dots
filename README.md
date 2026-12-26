@@ -164,3 +164,18 @@ nix fmt                          # format nix files (nixfmt-tree)
 nix flake update                 # update inputs
 scripts/check.sh                 # fast checks: format and the Claude hook tests
 ```
+
+## Credits
+
+Parts of this repo come from other people's configs. Thank you to:
+
+- **[Kieran Klukas](https://github.com/taciturnaxolotl)**, [taciturnaxolotl/dots](https://github.com/taciturnaxolotl/dots):
+  the `bore` client and `bore-auth`, the frps dashboard, the `castle` backup CLI and restic module,
+  the deferred `tailscaled` restart, and the fail2ban ban settings. alastor also runs Kieran's
+  [l4](https://github.com/taciturnaxolotl/l4) and [img](https://tangled.org/dunkirk.sh/img).
+- **[Mat Manna](https://github.com/matmanna)**, [matmanna/dots](https://github.com/matmanna/dots):
+  the pre-commit secret check, and the rule to never ban the tailnet in fail2ban.
+- **[Luna](https://github.com/ImLunaHey)**, [ImLunaHey/nixos-configs](https://github.com/ImLunaHey/nixos-configs):
+  the uptime probes, and deploys of an exact commit in `scripts/deploy`.
+
+The license notices for the copied code are in [docs/third-party-licenses.md](docs/third-party-licenses.md).
