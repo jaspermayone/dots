@@ -607,8 +607,11 @@ in
     };
   };
 
+  # Off since 2026-12-26 (#125). It watched an empty folder, so it never ran, and
+  # its hook force-pushes with --prune: it would delete what exists only on
+  # GitHub. A fast-forward-only mirror replaces it with the move to knot 2.
   jsp.services.knot-sync = {
-    enable = true;
+    enable = false;
     repoDir = "/var/lib/knot/repos/did:plc:abgthiqrd7tczkafjm4ennbo";
     secretsFile = config.age.secrets.knot-sync-github-token.path;
   };
