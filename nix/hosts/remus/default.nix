@@ -461,9 +461,8 @@
     "t3-code"
     "xquartz"
     "xykong/tap/flux-markdown"
-    # `brew bundle` needs its `code` command for homebrew.vscode below. If VS Code
-    # was installed by hand, run this once before the switch, or the switch fails:
-    # brew install --cask --adopt visual-studio-code
+    # `brew bundle` needs its `code` command for homebrew.vscode below, and cleanup
+    # removes a VS Code cask that is not listed. bundle adopts a hand-installed app.
     "visual-studio-code"
     # Hopper, REA's deep-analysis provider (nix/modules/home/rea.nix), is not a cask:
     # the cask installs a demo build in /Applications, and the licensed copy lives in
