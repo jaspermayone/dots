@@ -244,47 +244,62 @@ in
     # Create restic backup jobs for each enabled service
     services.restic.backups = lib.mapAttrs mkBackupJob (lib.filterAttrs (n: v: v.enable) cfg.services);
 
-    # ONE weekly prune for the whole repository.
-    #
-    # Per-service `forget --prune --tag service:X` looks cheaper but is not:
-    # the tag only picks which *snapshots to forget*; the prune that follows
-    # still walks and repacks the entire repository. N services therefore mean
-    # N full-repo repacks per week, which is enough to blow a B2 Class B
-    # transaction cap, wedge a prune mid-run, and leave an exclusive lock that
-    # blocks every backup until someone notices.
-    #
-    # `--group-by host,tags` applies the retention policy independently to each
-    # host/tag group, so per-service retention is preserved exactly, but the
-    # repository is only repacked once.
-    systemd.services.restic-prune = {
-      description = "Weekly restic forget/prune for all services";
-      serviceConfig = {
-        Type = "oneshot";
-        EnvironmentFile = config.age.secrets.restic-env.path;
-        # A prune that hangs holds the repo's exclusive lock and blocks every
-        # backup until someone notices. Bound it; restic releases its lock on
-        # SIGTERM.
-        TimeoutStartSec = "6h";
-      };
-      script = ''
-        set -euo pipefail
-
-        restic() {
-          ${pkgs.restic}/bin/restic \
-            --repository-file ${config.age.secrets.restic-repo.path} \
-            --password-file ${config.age.secrets.restic-password.path} \
-            "$@"
+    systemd.services =
+      # A restic that hangs keeps its job in "activating" for ever, and the timer
+      # then starts no later run: the backups stop and nothing fails. The limit
+      # makes the hang a failed unit, and the next night runs again. A normal run
+      # takes minutes. A first backup of a large host can need more: restic keeps
+      # what it uploaded, so the next run continues, or set the limit higher on
+      # that host.
+      lib.mapAttrs' (
+        name: _:
+        lib.nameValuePair "restic-backups-${name}" {
+          serviceConfig.TimeoutStartSec = lib.mkDefault "1h";
         }
+      ) (lib.filterAttrs (_: v: v.enable) cfg.services)
+      // {
+        # ONE weekly prune for the whole repository.
+        #
+        # Per-service `forget --prune --tag service:X` looks cheaper but is not:
+        # the tag only picks which *snapshots to forget*; the prune that follows
+        # still walks and repacks the entire repository. N services therefore mean
+        # N full-repo repacks per week, which is enough to blow a B2 Class B
+        # transaction cap, wedge a prune mid-run, and leave an exclusive lock that
+        # blocks every backup until someone notices.
+        #
+        # `--group-by host,tags` applies the retention policy independently to each
+        # host/tag group, so per-service retention is preserved exactly, but the
+        # repository is only repacked once.
+        restic-prune = {
+          description = "Weekly restic forget/prune for all services";
+          serviceConfig = {
+            Type = "oneshot";
+            EnvironmentFile = config.age.secrets.restic-env.path;
+            # A prune that hangs holds the repo's exclusive lock and blocks every
+            # backup until someone notices. Bound it; restic releases its lock on
+            # SIGTERM.
+            TimeoutStartSec = "6h";
+          };
+          script = ''
+            set -euo pipefail
 
-        # Clear locks whose owning process is gone (e.g. a prune killed
-        # mid-run). This only removes *stale* locks, never a live one.
-        restic unlock || true
+            restic() {
+              ${pkgs.restic}/bin/restic \
+                --repository-file ${config.age.secrets.restic-repo.path} \
+                --password-file ${config.age.secrets.restic-password.path} \
+                "$@"
+            }
 
-        restic forget --prune --verbose \
-          --group-by host,tags \
-          --keep-last 3 --keep-daily 7 --keep-weekly 5 --keep-monthly 12
-      '';
-    };
+            # Clear locks whose owning process is gone (e.g. a prune killed
+            # mid-run). This only removes *stale* locks, never a live one.
+            restic unlock || true
+
+            restic forget --prune --verbose \
+              --group-by host,tags \
+              --keep-last 3 --keep-daily 7 --keep-weekly 5 --keep-monthly 12
+          '';
+        };
+      };
 
     systemd.timers.restic-prune = {
       description = "Weekly restic prune (Sun)";
