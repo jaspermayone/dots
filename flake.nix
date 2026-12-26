@@ -173,16 +173,17 @@
             # Drop when the pin packages @atproto/pds 0.6.0 or later.
             bluesky-pds = prev.callPackage ./nix/packages/bluesky-pds { };
 
-            # Git 2.56 for `git branch --delete-merged`; nixpkgs has 2.55 at most.
+            # Git 2.98: 2.56.1 and later fix six CVEs (RCE on a recursive clone).
+            # `git branch --delete-merged` needs 2.56. The nixpkgs pin has 2.54.
             # A separate name, so packages that build against `git` do not rebuild.
-            # Drop once nixpkgs ships 2.56.
+            # Drop once nixpkgs ships 2.98.
             git-latest = prev.git.overrideAttrs (old: rec {
-              version = "2.56.0";
+              version = "2.98.0";
               src = prev.fetchurl {
                 url = "https://www.kernel.org/pub/software/scm/git/git-${version}.tar.xz";
-                hash = "sha256-JsVsKWs4wGlbJvqV9HXx0BcE0tOOc0ZcowsLL13HidM=";
+                hash = "sha256-5H2KJ7CTp/HDu33QsRr5qfGHsUtiNJAz9F5+PHrRVyU=";
               };
-              # 2.56 already has the osxkeychain fix and the darwin unicode
+              # 2.98 already has the osxkeychain fix and the darwin unicode
               # filename (precompose) fix. The t1517 test patch does not
               # apply, and the tests are off.
               patches = builtins.filter (
