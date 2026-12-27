@@ -1,0 +1,422 @@
+{
+  "title": "GPU watch",
+  "uid": "gpu-watch",
+  "schemaVersion": 38,
+  "version": 1,
+  "refresh": "30s",
+  "time": {
+    "from": "now-6h",
+    "to": "now"
+  },
+  "timezone": "browser",
+  "graphTooltip": 1,
+  "tags": [
+    "esports",
+    "gpu",
+    "infrastructure"
+  ],
+  "editable": true,
+  "links": [],
+  "description": "The lab's Linux GPU machines, from gpu-watch on each one through the lab's forwarder to Loki.",
+  "annotations": {
+    "list": [
+      {
+        "datasource": {
+          "type": "loki",
+          "uid": "loki-alerts"
+        },
+        "enable": true,
+        "iconColor": "red",
+        "name": "GPU faults",
+        "expr": "{job=\"gpu-watch\", kind=\"event\"} | json | event=~\"xid_79|gpu_lost\"",
+        "titleFormat": "{{host}} {{event}}"
+      }
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "host",
+        "label": "Machine",
+        "type": "query",
+        "datasource": {
+          "type": "loki",
+          "uid": "loki-alerts"
+        },
+        "query": {
+          "type": 1,
+          "label": "host",
+          "stream": "{job=\"gpu-watch\"}",
+          "refId": "host"
+        },
+        "refresh": 2,
+        "includeAll": true,
+        "allValue": ".+",
+        "multi": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        },
+        "sort": 7
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "type": "logs",
+      "title": "Faults, starts and stops",
+      "description": "xid_79 is a GPU that fell off the bus. A stop is a normal shutdown.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-alerts"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-alerts"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "{job=\"gpu-watch\", kind=\"event\", host=~\"$host\"} | json | line_format \"{{.host}}  {{.event}}  {{.detail}}\""
+        }
+      ],
+      "options": {
+        "showTime": true,
+        "wrapLogMessage": true,
+        "sortOrder": "Descending"
+      }
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "GPU temperature",
+      "description": "The highest reading. The card holds itself to 88 °C and slows down at 95 °C.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-alerts"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 7,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-alerts"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "max by (host, gpu) (max_over_time({job=\"gpu-watch\", kind=\"gpu\", host=~\"$host\"} | json | unwrap temp_c [$__interval]))",
+          "legendFormat": "{{host}} GPU {{gpu}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false,
+            "thresholdsStyle": {
+              "mode": "line"
+            }
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "transparent",
+                "value": null
+              },
+              {
+                "color": "orange",
+                "value": 88
+              },
+              {
+                "color": "red",
+                "value": 95
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "GPU power, peak",
+      "description": "The highest instant reading in each step.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-alerts"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 7,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-alerts"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "max by (host, gpu) (max_over_time({job=\"gpu-watch\", kind=\"gpu\", host=~\"$host\"} | json | unwrap power_peak_w [$__interval]))",
+          "legendFormat": "{{host}} GPU {{gpu}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "watt",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "GPU fan",
+      "description": "",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-alerts"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 15,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-alerts"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "max by (host, gpu) (max_over_time({job=\"gpu-watch\", kind=\"gpu\", host=~\"$host\"} | json | unwrap fan_pct [$__interval]))",
+          "legendFormat": "{{host}} GPU {{gpu}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "Heat slowdown",
+      "description": "1 when the card slowed itself down for heat.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-alerts"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 15,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-alerts"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "max by (host, gpu) (max_over_time({job=\"gpu-watch\", kind=\"gpu\", host=~\"$host\"} | json | unwrap hot_slowdown [$__interval]))",
+          "legendFormat": "{{host}} GPU {{gpu}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "12 V rail, lowest",
+      "description": "From the board's sensors, once a minute, so it can miss a short dip.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-alerts"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-alerts"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "min by (host) (min_over_time({job=\"gpu-watch\", kind=\"sensors\", host=~\"$host\"} | json | unwrap v12v [$__interval]))",
+          "legendFormat": "{{host}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "volt",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 7,
+      "type": "timeseries",
+      "title": "CPU temperature",
+      "description": "From the board's sensors.",
+      "datasource": {
+        "type": "loki",
+        "uid": "loki-alerts"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 23,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki-alerts"
+          },
+          "refId": "A",
+          "queryType": "range",
+          "expr": "max by (host) (max_over_time({job=\"gpu-watch\", kind=\"sensors\", host=~\"$host\"} | json | unwrap cpu_temp [$__interval]))",
+          "legendFormat": "{{host}}"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "celsius",
+          "custom": {
+            "lineWidth": 1,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": false
+          }
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom"
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    }
+  ]
+}

@@ -64,6 +64,9 @@ let
       description,
       noDataState ? "OK",
       labels ? { },
+      # Set both for a rule on Loki: "loki-alerts" and "instant".
+      datasourceUid ? "prometheus-alerts",
+      queryType ? null,
     }:
     {
       inherit
@@ -81,12 +84,13 @@ let
             from = 600;
             to = 0;
           };
-          datasourceUid = "prometheus-alerts";
+          inherit datasourceUid;
           model = {
             refId = "A";
             instant = true;
             inherit expr;
-          };
+          }
+          // lib.optionalAttrs (queryType != null) { inherit queryType; };
         }
         {
           refId = "B";
@@ -1005,6 +1009,70 @@ in
                 labels.lab = "esports";
               }
             ];
+          }
+        ]
+        # The lab's Linux GPU machines. gpu-watch on each one sends JSON lines
+        # through the lab's forwarder: kind="gpu" every 10 seconds,
+        # kind="sensors" every minute, and kind="event" for a fault.
+        ++ [
+          {
+            orgId = 1;
+            name = "gpu-watch";
+            folder = "Infrastructure";
+            interval = "1m";
+            rules =
+              map
+                (
+                  rule:
+                  promRule (
+                    {
+                      datasourceUid = "loki-alerts";
+                      queryType = "instant";
+                      op = "gt";
+                      threshold = 0;
+                      groupBy = [ "host" ];
+                      labels.lab = "esports";
+                    }
+                    // rule
+                  )
+                )
+                [
+                  {
+                    uid = "gpu-watch-fault";
+                    title = "GPU fault";
+                    expr = ''sum by (host) (count_over_time({job="gpu-watch", kind="event"} | json | event=~"xid_79|gpu_lost|gpu_missing|no_readings" [10m]))'';
+                    for = "0s";
+                    summary = ''{{ index .Labels "host" }} lost a GPU, or its driver stopped answering.'';
+                    description = ''It needs a power cycle. Before that, look at the minutes before the fault on the "GPU watch" dashboard, or in /var/log/gpu-watch on the machine.'';
+                  }
+                  # 88 is the temperature that the card holds itself to, and it
+                  # slows down at 95.
+                  {
+                    uid = "gpu-watch-hot";
+                    title = "GPU hot";
+                    expr = ''min by (host, gpu) (min_over_time({job="gpu-watch", kind="gpu"} | json | unwrap temp_c [10m]))'';
+                    op = "gte";
+                    threshold = 88;
+                    for = "0s";
+                    groupBy = [
+                      "host"
+                      "gpu"
+                    ];
+                    summary = ''GPU {{ index .Labels "gpu" }} of {{ index .Labels "host" }} was at 88 °C or more for 10 minutes.'';
+                    description = "Check its fans, dust and airflow.";
+                  }
+                  # Sent readings in the last 6 hours, but none in the last 10
+                  # minutes, and did not stop cleanly. gpu-watch sends "stop"
+                  # at a normal shutdown, so a restart into Windows is quiet.
+                  {
+                    uid = "gpu-watch-silent";
+                    title = "GPU machine went silent";
+                    expr = ''(sum by (host) (count_over_time({job="gpu-watch"}[6h])) unless sum by (host) (count_over_time({job="gpu-watch"}[10m]))) unless (sum by (host) (count_over_time({job="gpu-watch", kind="event"} |= `"event": "stop"` [6h])) > (sum by (host) (count_over_time({job="gpu-watch", kind="event"} |= `"event": "start"` [6h])) or sum by (host) (count_over_time({job="gpu-watch"}[6h])) * 0))'';
+                    for = "5m";
+                    summary = ''{{ index .Labels "host" }} stopped sending without a clean shutdown.'';
+                    description = "It hung, lost power or lost its network. If every machine is silent, look at the forwarder first (10.64.0.170).";
+                  }
+                ];
           }
         ]
         ++ lib.optional hasProbes {
