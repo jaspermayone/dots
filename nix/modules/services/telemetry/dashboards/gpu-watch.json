@@ -166,7 +166,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "interval": "20s"
     },
     {
       "id": 3,
@@ -216,7 +217,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "interval": "20s"
     },
     {
       "id": 4,
@@ -266,7 +268,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "interval": "20s"
     },
     {
       "id": 5,
@@ -316,7 +319,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "interval": "20s"
     },
     {
       "id": 6,
@@ -366,7 +370,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "interval": "2m"
     },
     {
       "id": 7,
@@ -416,7 +421,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "interval": "2m"
     }
   ]
 }
