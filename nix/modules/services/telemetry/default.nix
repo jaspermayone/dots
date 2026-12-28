@@ -1056,7 +1056,7 @@ in
                     expr = ''avg_over_time({job="gpu-watch", kind="gpu"} | json | unwrap temp_c [10m]) by (host, gpu)'';
                     op = "gte";
                     threshold = 86;
-                    for = "0s";
+                    for = "5m";
                     groupBy = [
                       "host"
                       "gpu"
