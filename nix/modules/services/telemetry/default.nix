@@ -64,6 +64,9 @@ let
       description,
       noDataState ? "OK",
       labels ? { },
+      # Set both for a rule on Loki: "loki-alerts" and "instant".
+      datasourceUid ? "prometheus-alerts",
+      queryType ? null,
     }:
     {
       inherit
@@ -81,12 +84,13 @@ let
             from = 600;
             to = 0;
           };
-          datasourceUid = "prometheus-alerts";
+          inherit datasourceUid;
           model = {
             refId = "A";
             instant = true;
             inherit expr;
-          };
+          }
+          // lib.optionalAttrs (queryType != null) { inherit queryType; };
         }
         {
           refId = "B";
@@ -1005,6 +1009,74 @@ in
                 labels.lab = "esports";
               }
             ];
+          }
+        ]
+        # The lab's Linux GPU machines. gpu-watch on each one sends JSON lines
+        # through the lab's forwarder: kind="gpu" every 10 seconds,
+        # kind="sensors" every minute, and kind="event" for a fault.
+        ++ [
+          {
+            orgId = 1;
+            name = "gpu-watch";
+            folder = "Infrastructure";
+            interval = "1m";
+            rules =
+              map
+                (
+                  rule:
+                  promRule (
+                    {
+                      datasourceUid = "loki-alerts";
+                      queryType = "instant";
+                      op = "gt";
+                      threshold = 0;
+                      groupBy = [ "host" ];
+                      labels.lab = "esports";
+                    }
+                    // rule
+                  )
+                )
+                [
+                  {
+                    uid = "gpu-watch-fault";
+                    # gpu-watch repeats a fault every 5 minutes while it lasts, so
+                    # this stays on until the machine is fixed, and a fault that
+                    # Loki got late still counts.
+                    title = "GPU fault";
+                    expr = ''sum by (host) (count_over_time({job="gpu-watch", kind="event"} | json | event=~"xid_79|gpu_lost|gpu_missing|no_readings" [15m]))'';
+                    for = "0s";
+                    summary = ''{{ index .Labels "host" }} lost a GPU, or its driver stopped answering.'';
+                    description = ''It needs a power cycle. Before that, look at the minutes before the fault on the "GPU watch" dashboard, or in /var/log/gpu-watch on the machine.'';
+                  }
+                  # The card holds itself to 88 and slows down at 95. An average,
+                  # so that one cooler reading doesn't end the alert.
+                  {
+                    uid = "gpu-watch-hot";
+                    title = "GPU hot";
+                    expr = ''avg_over_time({job="gpu-watch", kind="gpu"} | json | unwrap temp_c [10m]) by (host, gpu)'';
+                    op = "gte";
+                    threshold = 86;
+                    for = "5m";
+                    groupBy = [
+                      "host"
+                      "gpu"
+                    ];
+                    summary = ''GPU {{ index .Labels "gpu" }} of {{ index .Labels "host" }} averaged 86 °C or more for 10 minutes.'';
+                    description = "Check its fans, dust and airflow.";
+                  }
+                  # Its last event says that it started, but nothing came in the
+                  # last 10 minutes. gpu-watch sends "stop" at a normal shutdown,
+                  # so a restart into Windows is quiet. 14 days: the machines
+                  # restart every week, so a running one has a start in there.
+                  {
+                    uid = "gpu-watch-silent";
+                    title = "GPU machine went silent";
+                    expr = ''(last_over_time({job="gpu-watch", kind="event"} | json | event=~"start|stop" | label_format up=`{{ if eq .event "stop" }}0{{ else }}1{{ end }}` | unwrap up [14d]) by (host) == 1) unless sum by (host) (count_over_time({job="gpu-watch"}[10m]))'';
+                    for = "5m";
+                    summary = ''{{ index .Labels "host" }} stopped sending without a clean shutdown.'';
+                    description = "It hung, lost power or lost its network. If every machine is silent, look at the forwarder first (10.64.0.170).";
+                  }
+                ];
           }
         ]
         ++ lib.optional hasProbes {
