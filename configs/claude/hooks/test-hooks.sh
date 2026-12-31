@@ -524,6 +524,77 @@ else
   printf 'FAIL shell-guard.py pr-merge: 50,000 spaces must deny inside 5s, got: %s\n' "${out:-timeout}"
 fi
 
+# A chain or a pipe of commands that only read is allowed (safe_chain).
+pre "$h" "gh pr checks 5; gh pr view 5 --json mergeable,mergeStateStatus" allow
+pre "$h" "sleep 20; gh pr checks 5 -R o/r --watch --interval 20; gh pr view 5 -R o/r --json mergeable" allow
+pre "$h" "gh pr view 5 --json mergeStateStatus -q .mergeStateStatus 2>&1 | tail -5" allow
+pre "$h" "$(printf 'git log --oneline -3\ngh pr view 5 --json mergeable')" allow
+pre "$h" "cd $mrepo && gh pr view 5 --json mergeable || true" allow
+pre "$h" "gh api repos/o/r --jq '{allow_squash_merge,allow_merge_commit}'" allow
+pre "$h" "gh api --paginate 'repos/o/r/pulls?state=all&per_page=9' --jq '.[] | select(.merged_at != null) | .number' | head -5" allow
+pre "$h" "gh api repos/o/r/pulls/5/merge" allow
+pre "$h" "grep -n 'gh pr merge(' notes.md | head -3" allow
+pre "$h" "git commit -m 'fix(hooks): gh pr merge needs a review'" allow
+pre "$h" "gh pr view 5 --json state,mergeable --jq 'select(.state==\"OPEN\") | .mergeable'" allow
+pre "$h" "gh api repos/o/r/pulls --jq '.[] | select(.merge_commit_sha != \"\") | .number' 2> /dev/null" allow
+pre "$h" "gh pr view 5 --json mergeable; echo '---'; gh pr checks 5" allow
+pre "$h" "gh api -X GET repos/o/r/pulls/5/merge" allow
+pre "$h" "git log --oneline | grep merge | uniq -c; gh pr checks 5" allow
+# Every command in the chain is read, and one that is not safe refuses all.
+pre "$h" "gh pr view 5 --json mergeable; gh pr merge 5 --squash" deny
+pre "$h" "gh pr view 5 --json mergeable;gh pr merge 5 --squash" deny
+pre "$h" "gh pr view 5 --json mergeable | sh" deny
+pre "$h" "echo 'gh pr merge 5 --squash' | sh" deny
+pre "$h" "echo 'gh pr merge 5' | xargs -I_ sh -c _" deny
+pre "$h" "gh pr checks 5 && gh stack merge" deny
+pre "$h" "gh pr checks 5 & gh pr merge 5" deny
+pre "$h" "gh pr checks 5 |& gh-stack merge" deny
+pre "$h" "$(printf 'gh pr view 5 --json mergeable\ngh pr merge 5 --squash')" deny
+pre "$h" "gh pr view 5 --json mergeable > /tmp/x" deny
+pre "$h" "gh pr view 5 --json mergeable 2>/tmp/x" deny
+# A quote in a comment or in double quotes opens nothing, so the merge that
+# follows it is a command.
+pre "$h" "$(printf "echo ok # it's\ngh pr merge 5 --squash #'")" deny
+pre "$h" "$(printf "echo ok # it's a\\\\\ngh pr merge 5 --squash #'")" deny
+pre "$h" "echo \"it's\"; gh pr merge 5 --squash; echo \"it's\"" deny
+pre "$h" "gh pr 'merge' 5 --squash" deny
+pre "$h" "'gh' pr merge 5 --squash" deny
+pre "$h" "echo 'a' \$(gh pr merge 5) 'b'" deny
+pre "$h" "echo 'a'; gh pr merge 5; echo 'b'" deny
+pre "$h" "echo 'a\"b'; gh pr merge 5; echo 'a\"b'" deny
+pre "$h" "echo \\'; gh pr merge 5; echo \\'" deny
+# printf runs code in a quoted argument, and uniq writes its second one.
+pre "$h" "printf %d 'path[\$(gh pr merge 5 --squash)]'" deny
+pre "$h" "printf -v 'a[\$(gh pr merge 5 --squash)]' x" deny
+pre "$h" "gh pr view 5 --json mergeable; printf '%d' 'argv[\`gh pr merge 5\`]'" deny
+pre "$h" "echo 'gh pr merge 5' | uniq - .git/hooks/pre-commit" deny
+# gh api passes only when it cannot write.
+pre "$h" "gh api repos/o/r/pulls/5/merge -X PUT" deny
+pre "$h" "gh api repos/o/r/pulls/5/merge -XPUT" deny
+pre "$h" "gh api repos/o/r/pulls/5/merge '-XPUT'" deny
+pre "$h" "gh api '-XPUT' repos/o/r/pulls/5/merge" deny
+# A quoted flag is one word, also with a separator in it.
+pre "$h" "gh api repos/o/r/pulls/5/merge '-q . | true' -XPUT" deny
+pre "$h" "gh api repos/o/r/pulls/5/merge '-q .; echo' --method PUT" deny
+pre "$h" "gh api repos/o/r/pulls/5/merge '--jq=.merged | true' -X PUT" deny
+pre "$h" "gh api repos/o/r/pulls/5/merge '--jq=. -q' ''-XPUT" deny
+pre "$h" "gh api repos/o/r/merges '-q .; echo' -f 'base=main' -f 'head=x'" deny
+pre "$h" "gh api ''-q --jq repos/o/r/pulls/5/merge" deny
+pre "$h" "git log -1 --format'=gh pr merge 5' --output'=.git/hooks/pre-commit'" deny
+pre "$h" "git log -1 --format 'gh pr merge 5;' --output .git/hooks/pre-commit" deny
+pre "$h" "git log -1 --format 'gh pr merge 5;' '--output=x'" deny
+pre "$h" "gh api repos/o/r/pulls/5/merge --jq='.merged'" allow
+pre "$h" "gh api repos/o/r/pulls/5/merge --method PUT" deny
+pre "$h" "gh api -X GET repos/o/r/pulls/5/merge -X PUT" deny
+pre "$h" "gh api -X GETX repos/o/r/pulls/5/merge" deny
+pre "$h" "gh api repos/o/r/pulls/5/merge --method=PUT" deny
+pre "$h" "gh api repos/o/r/merges -f 'base=main' -f 'head=x'" deny
+pre "$h" "gh api repos/o/r/merges --input body.json" deny
+pre "$h" "gh api repos/o/r/pulls/5/merge -H 'X-HTTP-Method-Override: PUT'" deny
+pre "$h" "gh api repos/o/r/pulls/5/merge --jq -XPUT" deny
+pre "$h" "gh api repos/o/r/pulls/5/merge -iXPUT" deny
+pre "$h" "gh api graphql -f 'query=mutation{mergePullRequest(input:{}){clientMutationId}}'" deny
+
 pre "$h" "ls /tmp/merges" allow
 pre "$h" "mkdir -p /tmp/merges && echo hi" allow
 pre "$h" "gh pr merge 5 --squash --match-head-commit $msha"$'\n' allow

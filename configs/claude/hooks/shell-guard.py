@@ -682,12 +682,14 @@ GH_VALUE_FLAGS = {
 # below reads shell words and the profile decides what each word runs.
 #
 # What it refuses that is honest, and the way through each:
-#   a chain, a pipe or a wrapper       run one command per call
-#   a body or message with `merge`     --body-file <file>, git commit -F <file>
-#   a title with `(` and `merge`       drop the scope, or use the MCP
+#   a loop, a heredoc or a wrapper     run one command per call. A chain or a
+#                                      pipe passes when each command in it is
+#                                      one of the safe ones (safe_chain)
+#   a body or message with `merge`     single quotes, --body-file <file>,
+#                                      git commit -F <file>
+#   a title with `(` and `merge`       single quotes, drop the scope, or use the MCP
 #                                      pull_request_create tool, which this
 #                                      gate does not read
-#   `gh api` reading a merge path      gh pr view --json mergeStateStatus
 #   clustered short flags (-sd)        write them apart
 #   a `repository` with no owner       give it as owner/name
 #
@@ -737,7 +739,7 @@ GH_SAFE_VERB = (
 # characters a reader expects, so `(`, `)`, `=` and `*` are out with the rest.
 # `!` is out too, because a git alias built with it merges later under a name
 # this trigger cannot see. The cost is that a conventional-commit subject,
-# which carries parentheses, needs `git commit -F <file>` when the same line
+# which carries parentheses, needs single quotes or `-F <file>` when the line
 # also names `gh` and a merge. The refusal text says so.
 NO_META = r"[^;&|<>$`\\!(){}*=?\n]*"
 # The tail is `[ \t]` and not SP: NO_META matches a space itself, so SP plus
@@ -769,6 +771,39 @@ SAFE_HEAD = re.compile(
     rf"|git{SP}(?:commit|tag|notes|log|show|diff|status|add|rev-parse|branch"
     rf"|merge|checkout|switch|stash|worktree))"
     rf"(?:[ \t]{NO_META})?"
+)
+
+# `gh api` that can only read. With no field, input or header flag, and no
+# method or GET, gh sends a GET. So the flags are listed here, and any other
+# flag fails the match.
+# A `_` can be a single-quoted word (see safe_chain).
+API_VALUE = r"[A-Za-z0-9_./,:@\[\]-]+"
+API_FLAG = (
+    r"(?:--paginate|--slurp|--silent|--include|-i"
+    rf"|(?:--method|-X){SP}GET|--method=GET"
+    rf"|--cache(?:{SP}|=)[0-9]+[smh]|(?:--jq|-q){SP}(?!-){API_VALUE}|--jq={API_VALUE})"
+)
+API_READ = re.compile(
+    rf"[ \t]*gh{SP}api(?:{SP}{API_FLAG})*{SP}(?!-){API_VALUE}(?:{SP}{API_FLAG})*[ \t]*"
+)
+# Two heads that a chain of reads needs. Neither runs its argument.
+CHAIN_HEAD = re.compile(
+    rf"[ \t]*(?:sleep{SP}[0-9.]+[smh]?|cd{SP}(?!-)[A-Za-z0-9_./~-]+)[ \t]*"
+)
+CHAIN_SEP = re.compile(r"&&|\|\||[;|\n]")
+# Two redirects that write no file. Every other `<`, `>` and `&` is refused.
+STDERR = re.compile(r"[ \t]2>(?:&1|[ \t]?/dev/null)(?=[ \t;|\n]|$)")
+SINGLE_QUOTED = re.compile(r"'([^']*)'")
+# The same, as a word of its own. A quote next to other text is part of a word
+# that the forms would read wrong.
+QUOTED_WORD = re.compile(r"(?:(?<=[ \t\n;|&=])|^)'[^']*'(?=[ \t\n;|&]|$)")
+# Two of SAFE_HEAD that safe_chain refuses. `printf` runs code in a quoted
+# argument: `printf %d 'path[$(cmd)]'` in zsh, `printf -v 'a[$(cmd)]' x` in
+# bash too. `uniq IN OUT` writes a file, and a pipe can feed it. So does
+# `git log --output`, with any text from `--format`.
+NOT_IN_CHAIN = re.compile(
+    rf"[ \t]*(?:printf\b|uniq\b(?!(?:{SP}-[A-Za-z0-9]+)*[ \t]*$)"
+    r"|git\b.*[ \t](?:-_|--ou(?!rs)))"
 )
 
 # `gh`, and the installed extensions by their own binary name: `gh-stack
@@ -809,6 +844,47 @@ def merge_trigger(text):
     be: `merge` is a plain substring, so `/merges`, `AutoMerge` and
     `mergePullRequest` all fire, and a word boundary cannot miss one."""
     return bool((GH_WORD.search(text) and "merge" in text.lower()) or MERGE_API.search(text))
+
+
+def safe_chain(text):
+    """True when every command of a chain or a pipe is one that cannot merge.
+
+    The text is cut at each separator, also at one inside double quotes. Each
+    piece must match a safe form whole, and those hold no metacharacter. So a
+    command that the shell starts is always the start of a piece, and its head
+    was checked. A cut inside double quotes can only refuse too much.
+
+    The shell does not read what single quotes hold, so that is replaced by a
+    `_` first: `--jq '{state, mergeable}'` is an argument, whatever it holds.
+    No quoted text ever goes back into the text, because a `;` in it would cut
+    one command in two. The cases where a `_` would be wrong:
+      `"it's"`          the first real `"` stays in the text whatever the
+                        single quotes pair with, so a `"` that is left means
+                        that nothing is replaced
+      `# it's`          a comment ends at the line break, so a quote pair over
+                        a line break is refused
+      `'-XPUT'`         a flag, so it becomes `-_`, which is no flag of API_READ
+      `''-XPUT`         a flag too, so a quote must be a whole word, or the
+                        value after a `=`
+      `printf '%d' ..`  see NOT_IN_CHAIN
+    """
+    if "'" in text:
+        content = SINGLE_QUOTED.findall(text)
+        if any("\n" in c for c in content):
+            return False
+        bare = SINGLE_QUOTED.sub(lambda m: "-_" if m[1].startswith("-") else "_", text)
+        if "'" in bare:
+            return False
+        if '"' not in bare:
+            if len(QUOTED_WORD.findall(text)) != len(content):
+                return False
+            text = bare
+    pieces = CHAIN_SEP.split(STDERR.sub(" ", text))
+    forms = (GH_SAFE, SAFE_HEAD, API_READ, CHAIN_HEAD)
+    return all(
+        not p.strip() or (any(f.fullmatch(p) for f in forms) and not NOT_IN_CHAIN.match(p))
+        for p in pieces
+    )
 
 
 def gh_subcommand(words):
@@ -951,13 +1027,16 @@ def bash_merge_refusal(cmd, cwd):
     # newline whatever precedes it, so a trailing `\` inside a comment is no
     # join at all: `echo ok # x\` and a merge on the next line is two commands
     # to the shell, and joining them made it one `echo` that SAFE_HEAD allowed.
-    # No allowed form holds a `\` or a newline, so matching the raw text
-    # refuses every multi-line command and needs no comment parser. Only the
-    # two ends are stripped, which can hide nothing.
+    # No allowed form holds a `\` or a newline, so matching the raw text needs
+    # no comment parser. safe_chain cuts at each newline and matches the pieces
+    # one by one, so a command after a comment is still read. Only the two ends
+    # are stripped, which can hide nothing.
     if not (merge_trigger(cmd) or merge_trigger(cmd.replace("\\\n", ""))):
         return None
     text = cmd.strip()
     if MERGE_NOOP.fullmatch(text) or GH_SAFE.fullmatch(text) or SAFE_HEAD.fullmatch(text):
+        return None
+    if safe_chain(text):
         return None
 
     pinned = MERGE_PINNED.fullmatch(text)
@@ -974,10 +1053,11 @@ def bash_merge_refusal(cmd, cwd):
             # may never have been a merge and the merge form is no help then.
             why = (
                 "the word merge is in its text and the gate cannot prove the command does not "
-                "merge, so it refuses rather than guess. Nothing has to be merged for this: run "
-                "one command per call, not a chain or a pipe; write a body or a message to a file "
-                "and pass `--body-file <file>` or `git commit -F <file>`; and keep ; | & $ ` ( ) "
-                "* = ? ! and a line break out of its text"
+                "merge, so it refuses rather than guess. Nothing has to be merged for this: put "
+                "only commands that read in a chain or a pipe (gh pr view, gh api with no field "
+                "or header, git log, grep, jq), or run one command per call; write a body or a "
+                "message to a file and pass `--body-file <file>` or `git commit -F <file>`; and "
+                "keep & $ ` ( ) * = ? ! out of its text, or in single quotes"
             )
         return why + (
             ". A hook reads the command text before any shell runs it, so a command it cannot "
