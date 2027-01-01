@@ -54,6 +54,8 @@
 					<array>
 						<string>10.55.3.53</string>
 						<string>10.55.3.54</string>
+						<string>10.20.3.10</string>
+						<string>10.20.3.11</string>
 					</array>
 				</dict>
 				<dict>

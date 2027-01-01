@@ -791,29 +791,46 @@
 
   # Host firewall, on since 2027-01-01. Until then it was off, and dev servers
   # that listen on every interface (traverse on 4173, Docker ports) were open to
-  # each network this Mac joined. allowSigned and allowSignedApp are off, so an
-  # app must be allowed by name before it can accept a connection.
+  # each network this Mac joined. Downloaded apps must be allowed by name before
+  # they can accept a connection. Apple's own software stays allowed, because
+  # Handoff (rapportd) and AirPlay (ControlCenter) have no entry of their own.
   #
   # Not blockAllIncoming: that also stops `tailscale serve` and AirDrop. To allow
   # one app: sudo /usr/libexec/ApplicationFirewall/socketfilterfw --unblockapp <path>
+  # A Nix or uv binary gets a new path on each update and needs it again. That
+  # includes the uv Python on port 8790 that howler's line 7099 calls.
   networking.applicationFirewall = {
     enable = true;
     blockAllIncoming = false;
-    allowSigned = false;
+    allowSigned = true;
     allowSignedApp = false;
     enableStealthMode = true;
   };
 
-  # macOS allows its own python3 and ruby by default, and the rule is for the
-  # interpreter, so any script they run could accept connections.
+  # Apple's python3 and ruby are signed, so macOS would allow them, and with them
+  # any script they run. /usr/bin/python3 is only a shim: the process that listens
+  # is the Python.app of Xcode or the Command Line Tools. The Tailscale extension
+  # is a downloaded app, so it is allowed here; its folder name is a UUID.
   system.activationScripts.postActivation.text = lib.mkAfter ''
-    for app in /usr/bin/python3 /usr/bin/ruby; do
-      /usr/libexec/ApplicationFirewall/socketfilterfw --blockapp "$app" >/dev/null || true
+    fw=/usr/libexec/ApplicationFirewall/socketfilterfw
+    for app in /usr/bin/python3 /usr/bin/ruby \
+      /Applications/Xcode.app/Contents/Developer/Library/Frameworks/Python3.framework/Versions/3.*/Resources/Python.app \
+      /Library/Developer/CommandLineTools/Library/Frameworks/Python3.framework/Versions/3.*/Resources/Python.app; do
+      [ -e "$app" ] || continue
+      { "$fw" --add "$app" && "$fw" --blockapp "$app"; } >/dev/null || echo "firewall: could not block $app" >&2
+    done
+    for app in /Library/SystemExtensions/*/io.tailscale.ipn.macsys.network-extension.systemextension; do
+      [ -e "$app" ] || continue
+      { "$fw" --add "$app" && "$fw" --unblockapp "$app"; } >/dev/null || echo "firewall: could not allow $app" >&2
     done
   '';
 
   # DNS filter away from home: configs/dns/quad9-away.mobileconfig. macOS lets no
   # script install a profile, so open the file once and approve it in System
   # Settings > General > Device Management. It turns itself off where DHCP hands
-  # out the Technitium pair. Change its server rule if the pair gets new addresses.
+  # out the Technitium pair or the hogwarts DCs, which forward to it. Change its
+  # server rule if they get new addresses. It is not a security boundary: a
+  # network that hands out one of those addresses, or blocks Quad9, turns the
+  # filter off. Apple deprecated this payload type in macOS 27, so check
+  # `scutil --dns` after a major update.
 }
