@@ -483,7 +483,6 @@
     "github.vscode-codeql"
     "graphite.gti-vscode"
     "jnoortheen.nix-ide"
-    "kickbacksai.kickbacks-ai"
     "kisstkondoros.vscode-gutter-preview"
     "llvm-vs-code-extensions.lldb-dap"
     "marlinfirmware.auto-build"
