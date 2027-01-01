@@ -788,4 +788,32 @@
   # Set the hostname
   networking.hostName = "remus";
   networking.computerName = "Remus";
+
+  # Host firewall, on since 2027-01-01. Until then it was off, and dev servers
+  # that listen on every interface (traverse on 4173, Docker ports) were open to
+  # each network this Mac joined. allowSigned and allowSignedApp are off, so an
+  # app must be allowed by name before it can accept a connection.
+  #
+  # Not blockAllIncoming: that also stops `tailscale serve` and AirDrop. To allow
+  # one app: sudo /usr/libexec/ApplicationFirewall/socketfilterfw --unblockapp <path>
+  networking.applicationFirewall = {
+    enable = true;
+    blockAllIncoming = false;
+    allowSigned = false;
+    allowSignedApp = false;
+    enableStealthMode = true;
+  };
+
+  # macOS allows its own python3 and ruby by default, and the rule is for the
+  # interpreter, so any script they run could accept connections.
+  system.activationScripts.postActivation.text = lib.mkAfter ''
+    for app in /usr/bin/python3 /usr/bin/ruby; do
+      /usr/libexec/ApplicationFirewall/socketfilterfw --blockapp "$app" >/dev/null || true
+    done
+  '';
+
+  # DNS filter away from home: configs/dns/quad9-away.mobileconfig. macOS lets no
+  # script install a profile, so open the file once and approve it in System
+  # Settings > General > Device Management. It turns itself off where DHCP hands
+  # out the Technitium pair. Change its server rule if the pair gets new addresses.
 }

@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>PayloadDisplayName</key>
+	<string>Quad9 DNS away from home</string>
+	<key>PayloadDescription</key>
+	<string>Sends DNS to Quad9 over HTTPS, which blocks known malware and phishing domains. Off on networks that use the Technitium pair (home and dorm), which filter more.</string>
+	<key>PayloadIdentifier</key>
+	<string>dev.hogwarts.dns.quad9-away</string>
+	<key>PayloadUUID</key>
+	<string>6E0B1C52-7C0B-4E0E-9B53-5B7B6E6D2F01</string>
+	<key>PayloadType</key>
+	<string>Configuration</string>
+	<key>PayloadVersion</key>
+	<integer>1</integer>
+	<key>PayloadScope</key>
+	<string>System</string>
+	<key>PayloadContent</key>
+	<array>
+		<dict>
+			<key>PayloadDisplayName</key>
+			<string>Quad9 (DNS over HTTPS)</string>
+			<key>PayloadIdentifier</key>
+			<string>dev.hogwarts.dns.quad9-away.dns</string>
+			<key>PayloadUUID</key>
+			<string>B7E4F0D9-31A4-4D0C-8C37-0A2D7F5C9E02</string>
+			<key>PayloadType</key>
+			<string>com.apple.dnsSettings.managed</string>
+			<key>PayloadVersion</key>
+			<integer>1</integer>
+			<key>DNSSettings</key>
+			<dict>
+				<key>DNSProtocol</key>
+				<string>HTTPS</string>
+				<key>ServerURL</key>
+				<string>https://dns.quad9.net/dns-query</string>
+				<key>ServerAddresses</key>
+				<array>
+					<string>9.9.9.9</string>
+					<string>149.112.112.112</string>
+					<string>2620:fe::fe</string>
+					<string>2620:fe::9</string>
+				</array>
+				<key>AllowFailover</key>
+				<true/>
+			</dict>
+			<key>OnDemandRules</key>
+			<array>
+				<dict>
+					<key>Action</key>
+					<string>Disconnect</string>
+					<key>DNSServerAddressMatch</key>
+					<array>
+						<string>10.55.3.53</string>
+						<string>10.55.3.54</string>
+					</array>
+				</dict>
+				<dict>
+					<key>Action</key>
+					<string>EvaluateConnection</string>
+					<key>ActionParameters</key>
+					<array>
+						<dict>
+							<key>DomainAction</key>
+							<string>NeverConnect</string>
+							<key>Domains</key>
+							<array>
+								<string>hogwarts.internal</string>
+								<string>singlefeather.internal</string>
+								<string>patchwork.internal</string>
+								<string>wildebeest-stargazer.ts.net</string>
+								<string>wit.edu</string>
+								<string>wit.private</string>
+							</array>
+						</dict>
+					</array>
+				</dict>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>
